@@ -1,0 +1,2731 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BOND — Build molecules with your hands</title>
+  <style>
+    :root {
+      --bg: #0a0f16;
+      --panel: rgba(17, 24, 34, 0.9);
+      --line: rgba(255, 255, 255, 0.1);
+      --text: #eaf0f7;
+      --muted: rgba(234, 240, 247, 0.58);
+      --accent: #4dd6c1;
+      --accent2: #3b9ae1;
+      --good: #46d17f;
+      --warn: #ffc247;
+      --bad: #ff6b5e;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0; padding: 0; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none;
+    }
+
+    canvas { display: block; }
+    .hidden { display: none !important; }
+
+    /* ---------------- top bar ---------------- */
+    #top {
+      position: fixed; top: 0; left: 0; right: 0; height: 66px; z-index: 20;
+      display: flex; align-items: center; gap: 16px; padding: 0 20px;
+      background: linear-gradient(180deg, rgba(10, 15, 22, 0.95), rgba(10, 15, 22, 0));
+      pointer-events: none;
+    }
+    #top .brand {
+      font-weight: 800; letter-spacing: 0.22em; font-size: 17px;
+      background: linear-gradient(100deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    #top .q {
+      flex: 1; text-align: center; font-size: 15.5px; font-weight: 600; color: var(--muted);
+    }
+    #top .q b { color: var(--text); font-weight: 700; }
+    #top button { pointer-events: auto; }
+
+    /* ---------------- shelf ---------------- */
+    #shelf {
+      position: fixed; left: 18px; top: 50%; transform: translateY(-50%); z-index: 15;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
+      padding: 14px 12px; backdrop-filter: blur(12px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+      display: flex; flex-direction: column; gap: 10px; align-items: center;
+    }
+    #shelf .lbl {
+      font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase;
+      color: var(--muted); font-weight: 800; margin-bottom: 2px;
+    }
+    .atom-btn {
+      width: 62px; height: 62px; border-radius: 50%; border: 2px solid var(--line);
+      cursor: pointer; display: grid; place-items: center; position: relative;
+      font-weight: 800; font-size: 21px; color: #0c1119;
+      transition: transform 0.12s, box-shadow 0.12s, filter 0.12s;
+      background: radial-gradient(circle at 34% 30%, #fff6, transparent 55%), var(--c, #888);
+    }
+    .atom-btn:hover { transform: translateY(-3px) scale(1.04); }
+    .atom-btn:disabled { opacity: 0.32; cursor: not-allowed; transform: none; }
+    .atom-btn .count {
+      position: absolute; right: -4px; bottom: -4px; min-width: 22px; height: 22px;
+      border-radius: 11px; background: #0c1119; color: var(--text);
+      border: 1.5px solid var(--line); font-size: 12px; font-weight: 800;
+      display: grid; place-items: center; padding: 0 5px;
+    }
+
+    /* ---------------- buttons ---------------- */
+    .btn {
+      appearance: none; border: 0; cursor: pointer; font: inherit; font-weight: 700;
+      padding: 13px 24px; border-radius: 999px; font-size: 15px; color: #062019;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      box-shadow: 0 10px 26px rgba(59, 154, 225, 0.3);
+      transition: transform 0.12s, box-shadow 0.12s;
+      display: inline-flex; align-items: center; gap: 9px;
+    }
+    .btn:hover { transform: translateY(-2px); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+    .btn.ghost {
+      background: rgba(255, 255, 255, 0.07); color: var(--text);
+      border: 1px solid var(--line); box-shadow: none;
+    }
+    .btn.sm { padding: 9px 17px; font-size: 13.5px; }
+    .btn.icon { gap: 7px; padding-left: 14px; }
+    /* Disabled undo/redo must read as unavailable, not as a normal button. */
+    .btn.ghost:disabled {
+      opacity: 0.3; cursor: default; transform: none;
+      background: rgba(255, 255, 255, 0.03);
+    }
+    .btn.ghost:disabled:hover { transform: none; }
+
+    /* ---------------- bottom dock ---------------- */
+    #dock {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 15;
+      display: flex; gap: 10px; align-items: center;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 999px;
+      padding: 10px 12px 10px 20px; backdrop-filter: blur(12px);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+    }
+    #dock .status { font-size: 14px; font-weight: 650; color: var(--muted); margin-right: 6px; }
+    #dock .status b { color: var(--text); }
+
+    /* ---------------- info card ---------------- */
+    #info {
+      position: fixed; right: 18px; top: 50%; transform: translateY(-50%); z-index: 15;
+      width: 262px; max-width: calc(100vw - 36px);
+      background: var(--panel); border: 1px solid var(--line);
+      border-radius: 18px; padding: 18px 19px; backdrop-filter: blur(12px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+    #info h3 { margin: 0 0 8px; font-size: 15px; }
+    #info .row { display: flex; justify-content: space-between; font-size: 13px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+    #info .row:last-child { border-bottom: 0; }
+    #info .row span:first-child { color: var(--muted); }
+    #info .row span:last-child { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    /* ---------------- overlays ---------------- */
+    .screen {
+      position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 24px;
+      background: radial-gradient(120% 90% at 50% -10%, rgba(77, 214, 193, 0.12), transparent 60%),
+        linear-gradient(180deg, rgba(6, 10, 15, 0.72), rgba(6, 10, 15, 0.93));
+      backdrop-filter: blur(6px); overflow-y: auto;
+    }
+    .card {
+      width: min(620px, 100%); background: var(--panel); border: 1px solid var(--line);
+      border-radius: 22px; padding: 30px 32px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+    }
+    .card h1 {
+      margin: 12px 0 8px; font-size: clamp(32px, 6vw, 54px); letter-spacing: -0.02em; line-height: 1;
+    }
+    .card h1 span {
+      background: linear-gradient(100deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 800;
+      letter-spacing: 0.16em; text-transform: uppercase; color: #9fe8dc;
+      background: rgba(77, 214, 193, 0.12); border: 1px solid rgba(77, 214, 193, 0.3);
+      padding: 7px 13px; border-radius: 999px;
+    }
+    .lede { color: var(--muted); font-size: 15.5px; line-height: 1.65; margin: 0 0 22px; }
+    .row-btns { display: flex; gap: 11px; flex-wrap: wrap; align-items: center; }
+
+    /* chapter tabs */
+    #chapTabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .chap {
+      appearance: none; cursor: pointer; text-align: left;
+      background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line);
+      border-radius: 13px; padding: 10px 14px; display: flex; flex-direction: column; gap: 3px;
+      transition: background 0.12s, border-color 0.12s, transform 0.12s;
+    }
+    .chap:hover:not(.locked) { background: rgba(255, 255, 255, 0.09); transform: translateY(-1px); }
+    .chap.on { border-color: var(--accent); background: rgba(77, 214, 193, 0.13); }
+    .chap.locked { opacity: 0.38; cursor: not-allowed; }
+    .chap .cn { font-size: 13px; font-weight: 700; }
+    .chap .cc { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    .lv-head {
+      display: flex; justify-content: space-between; align-items: baseline;
+      font-size: 10.5px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase;
+      color: var(--muted); margin: 16px 0 8px;
+    }
+    .lv-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 9px; }
+
+    .lv-grid { max-height: 46vh; overflow-y: auto; padding-right: 6px; }
+    .lv {
+      aspect-ratio: 1/1; border-radius: 15px; cursor: pointer; border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.05); display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 5px; transition: transform 0.12s, background 0.12s;
+    }
+    .lv:hover:not(.locked) { transform: translateY(-3px); background: rgba(255, 255, 255, 0.1); }
+    .lv .f { font-size: 21px; font-weight: 800; }
+    .lv .n { font-size: 10.5px; color: var(--muted); text-align: center; padding: 0 6px; line-height: 1.3; }
+    .lv.locked { opacity: 0.4; cursor: not-allowed; }
+    .lv.done { border-color: rgba(70, 209, 127, 0.45); }
+
+    .fact { border-left: 3px solid var(--accent); padding: 12px 0 12px 15px; margin: 14px 0; }
+    .fact .t { font-weight: 750; margin-bottom: 4px; }
+    .fact .b { font-size: 14px; color: var(--muted); line-height: 1.6; }
+
+    /* ---------------- molecular view ---------------- */
+    #molview { position: fixed; inset: 0; z-index: 22; pointer-events: none; }
+    #molview.hidden { display: none; }
+
+    #mvFacts {
+      position: absolute; left: 50%; top: 84px; transform: translateX(-50%);
+      display: flex; gap: 34px; padding: 14px 26px;
+      background: rgba(12, 18, 26, 0.6); border: 1px solid var(--line);
+      border-radius: 999px; backdrop-filter: blur(10px);
+    }
+    .mv-row { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .mv-row span {
+      font-size: 10px; font-weight: 800; letter-spacing: 0.18em;
+      text-transform: uppercase; color: var(--muted);
+    }
+    .mv-row b { font-size: 17px; font-weight: 750; }
+
+    #mvNote {
+      position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%);
+      max-width: min(540px, 90vw); text-align: center; font-size: 15px;
+      color: var(--muted); line-height: 1.55;
+    }
+    #mvNote b { color: var(--text); }
+
+    #btnMolBack {
+      position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%);
+      pointer-events: auto;
+    }
+
+    /* everything else steps aside so the molecule can be the whole screen */
+    body.molview #shelf,
+    body.molview #dock,
+    body.molview #info,
+    body.molview #top .q { opacity: 0; pointer-events: none; transition: opacity 0.4s ease; }
+    /* the completion toast would land on top of the facts bar */
+    body.molview #toast { display: none; }
+
+    /* ---------------- guided demo ---------------- */
+    #demo { position: fixed; inset: 0; z-index: 26; pointer-events: none; }
+
+    /* the ring that says "press this" — follows a real element on screen */
+    #spot {
+      position: absolute; border-radius: 50%; border: 2.5px solid var(--accent);
+      box-shadow: 0 0 0 4px rgba(77, 214, 193, 0.16), 0 0 26px rgba(77, 214, 193, 0.5);
+      opacity: 0; transition: opacity 0.25s ease, left 0.28s ease, top 0.28s ease,
+        width 0.28s ease, height 0.28s ease;
+      animation: spotPulse 1.5s ease-in-out infinite;
+    }
+    #spot.on { opacity: 1; }
+
+    @keyframes spotPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.07); }
+    }
+
+    #demoBar {
+      position: absolute; bottom: 96px; left: 50%; transform: translateX(-50%);
+      width: min(560px, 92vw); background: var(--panel); border: 1px solid var(--line);
+      border-radius: 18px; padding: 16px 20px; backdrop-filter: blur(12px);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55); pointer-events: auto;
+      display: flex; flex-direction: column; gap: 8px; align-items: flex-start;
+    }
+    #demoBar .dm-step {
+      font-size: 10.5px; font-weight: 800; letter-spacing: 0.18em;
+      text-transform: uppercase; color: #9fe8dc;
+    }
+    #demoBar .dm-text { font-size: 16px; line-height: 1.5; }
+    #demoBar .dm-text b { color: var(--accent); }
+    #demoBar .btn { align-self: flex-end; margin-top: 2px; }
+
+    /* while the demo is running, anything not relevant recedes */
+    body.demo-on #info,
+    body.demo-on #top .q { opacity: 0.35; transition: opacity 0.3s ease; }
+
+    /* ---------------- discovery reveal ---------------- */
+    #reveal {
+      position: fixed; left: 50%; top: 15%; transform: translateX(-50%);
+      z-index: 24; text-align: center; pointer-events: none;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      width: min(760px, 92vw);
+    }
+    .rv-kicker {
+      font-size: 11.5px; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase;
+      color: #9fe8dc; opacity: 0; transition: opacity 0.35s ease;
+    }
+    .rv-line {
+      font-size: clamp(26px, 4.4vw, 44px); font-weight: 800; letter-spacing: -0.02em;
+      line-height: 1.1; opacity: 0; transform: translateY(8px);
+      transition: opacity 0.45s ease, transform 0.45s ease;
+      text-shadow: 0 8px 40px rgba(0, 0, 0, 0.75);
+    }
+    .rv-sub {
+      font-size: 16.5px; font-weight: 600; color: var(--muted); opacity: 0;
+      transition: opacity 0.45s ease; max-width: 42ch;
+    }
+    .rv-kicker.on, .rv-line.on, .rv-sub.on { opacity: 1; transform: none; }
+
+    #toast {
+      position: fixed; top: 78px; left: 50%; transform: translateX(-50%); z-index: 25;
+      padding: 12px 22px; border-radius: 14px; font-weight: 700; font-size: 15px;
+      opacity: 0; transition: opacity 0.25s; pointer-events: none;
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+    }
+    #toast.good { background: rgba(70, 209, 127, 0.95); color: #062012; }
+    #toast.warn { background: rgba(255, 194, 71, 0.95); color: #241a03; }
+    #toast.info { background: rgba(59, 154, 225, 0.95); color: #04121f; }
+
+    @media (max-width: 860px) {
+      #info { display: none; }
+      #shelf { flex-direction: row; left: 50%; top: auto; bottom: 104px; transform: translateX(-50%); }
+      #shelf .lbl { display: none; }
+      .atom-btn { width: 52px; height: 52px; font-size: 18px; }
+      /* the status sentence wraps to four lines here and shoves the buttons apart */
+      #dock .status { display: none; }
+      #dock { padding: 10px 12px; gap: 8px; }
+      #reveal { top: 10%; }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="app"></div>
+
+  <div id="top">
+    <div class="brand">BOND</div>
+    <div class="q" id="question"></div>
+    <button class="btn ghost sm" id="btnMenu">Levels</button>
+  </div>
+
+  <div id="shelf"><div class="lbl">Atoms</div></div>
+
+  <div id="info">
+    <h3 id="infoTitle">Your molecule</h3>
+    <div class="row"><span>Atoms placed</span><span id="iAtoms">0</span></div>
+    <div class="row"><span>Bonds formed</span><span id="iBonds">0</span></div>
+    <div class="row"><span>Shape</span><span id="iShape">—</span></div>
+    <div class="row"><span>Bond angle</span><span id="iAngle">—</span></div>
+    <div class="row"><span>Polar?</span><span id="iPolar">—</span></div>
+  </div>
+
+  <div id="dock">
+    <div class="status" id="status">Drag atoms from the shelf</div>
+    <button class="btn ghost sm icon" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+           stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 7v6h6" /><path d="M3.5 13a9 9 0 1 0 2.6-6.4L3 9.5" />
+      </svg>Undo
+    </button>
+    <button class="btn ghost sm icon" id="btnRedo" title="Redo (Ctrl+Y)" aria-label="Redo">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+           stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 7v6h-6" /><path d="M20.5 13A9 9 0 1 1 17.9 6.6L21 9.5" />
+      </svg>Redo
+    </button>
+    <button class="btn ghost sm" id="btnClear">Clear</button>
+    <button class="btn ghost sm" id="btnMolView" disabled>Molecular view</button>
+    <button class="btn sm" id="btnTest" disabled>Test it</button>
+  </div>
+
+  <!-- cinematic inspection mode: molecule large, UI out of the way -->
+  <div id="molview" class="hidden">
+    <div id="mvFacts">
+      <div class="mv-row"><span>Shape</span><b id="mvShape">—</b></div>
+      <div class="mv-row"><span>Bond angle</span><b id="mvAngle">—</b></div>
+      <div class="mv-row"><span>Polarity</span><b id="mvPolar">—</b></div>
+    </div>
+    <div id="mvNote"></div>
+    <button class="btn ghost" id="btnMolBack">← Back to lab</button>
+  </div>
+
+  <div id="toast"></div>
+
+  <!-- guided demo: lives inside the lab, never a separate slideshow -->
+  <div id="demo" class="hidden">
+    <div id="spot"></div>
+    <div id="demoBar">
+      <div class="dm-step" id="dmStep"></div>
+      <div class="dm-text" id="dmText"></div>
+      <button class="btn ghost sm" id="btnSkipDemo">Skip demo</button>
+    </div>
+  </div>
+
+  <!-- the discovery moment: big, centred, never covering the molecule itself -->
+  <div id="reveal">
+    <div class="rv-kicker" id="rvKicker"></div>
+    <div class="rv-line" id="rvLine"></div>
+    <div class="rv-sub" id="rvSub"></div>
+  </div>
+
+  <!-- ============== TITLE ============== -->
+  <div class="screen" id="scTitle">
+    <div class="card">
+      <span class="eyebrow">Chemistry · ages 11–14</span>
+      <h1>BOND<span>.</span></h1>
+      <p class="lede">
+        Build molecules with your hands and discover that <b>shape explains everything</b> —
+        why water beads into drops, why ice floats, why oil refuses to mix, and how soap
+        lifts grease off a plate.
+      </p>
+      <div class="row-btns">
+        <button class="btn" id="btnStart">Start building</button>
+        <button class="btn ghost" id="btnDemo">▶ Play demo</button>
+        <button class="btn ghost" id="btnLevels">Choose a molecule</button>
+      </div>
+      <div class="fact" style="margin-top:22px">
+        <div class="t">How to play</div>
+        <div class="b">
+          Click an atom on the shelf to drop it in. Drag atoms near each other and they bond.
+          When you have the right atoms, the molecule snaps into its real three-dimensional
+          shape — then press <b>Test it</b> to find out what that shape does.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============== LEVEL SELECT ============== -->
+  <div class="screen hidden" id="scLevels">
+    <div class="card">
+      <span class="eyebrow">Choose a molecule</span>
+      <h1 style="font-size:32px">Your <span>lab</span></h1>
+      <p class="lede" id="progTxt" style="margin-bottom:14px"></p>
+      <p class="small" id="chapBlurb" style="margin:0 0 14px"></p>
+      <div class="lv-grid" id="lvGrid"></div>
+      <div class="row-btns" style="margin-top:22px">
+        <button class="btn" id="btnDemo2">▶ Play demo</button>
+        <button class="btn ghost" id="btnBack">Back</button>
+        <button class="btn ghost sm" id="btnWipe">Reset progress</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============== RESULT ============== -->
+  <div class="screen hidden" id="scResult">
+    <div class="card">
+      <span class="eyebrow" id="rEyebrow">Correct</span>
+      <h1 style="font-size:30px" id="rTitle"></h1>
+      <div id="rBody"></div>
+      <div class="row-btns" style="margin-top:24px">
+        <button class="btn" id="btnNext">Next molecule</button>
+        <button class="btn ghost" id="btnAgain">Build it again</button>
+        <button class="btn ghost sm" id="btnToLevels">Levels</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="screen hidden" id="scErr">
+    <div class="card">
+      <h1 style="font-size:28px">WebGL unavailable</h1>
+      <p class="lede">This needs a browser with hardware acceleration enabled.</p>
+    </div>
+  </div>
+
+  <!-- Without this, opening the file directly just shows a blank screen with no
+       explanation: browsers block ES modules on file:// pages. -->
+  <script>
+    if (location.protocol === 'file:') {
+      document.addEventListener('DOMContentLoaded', function () {
+        var e = document.getElementById('scErr');
+        e.classList.remove('hidden');
+        e.innerHTML = '<div class="card"><span class="eyebrow">Open it properly</span>' +
+          '<h1 style="font-size:28px">This needs a local server</h1>' +
+          '<p class="lede">Browsers block 3D module loading on <b>file://</b> pages, so ' +
+          'double-clicking cannot work.</p>' +
+          '<p class="lede">Double-click <b>START-GAME.bat</b> in this same folder — it starts a ' +
+          'server and opens the game for you.</p></div>';
+      });
+    }
+  </script>
+
+  <script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.169.0/build/three.module.js" } }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    /* =====================================================================
+       0. CHEMISTRY DATA
+       Real CPK colours, real relative radii, real VSEPR bond angles.
+       ===================================================================== */
+    const ELEMENT = {
+      H:  { name: 'Hydrogen', color: 0xf2f6fb, radius: 0.30, valence: 1 },
+      C:  { name: 'Carbon',   color: 0x3d444d, radius: 0.52, valence: 4 },
+      N:  { name: 'Nitrogen', color: 0x3b62f0, radius: 0.50, valence: 3 },
+      O:  { name: 'Oxygen',   color: 0xf03b2f, radius: 0.48, valence: 2 },
+      Na: { name: 'Sodium',   color: 0xab5cf2, radius: 0.62, valence: 1 },
+      Cl: { name: 'Chlorine', color: 0x2fd44f, radius: 0.58, valence: 1 },
+      S:  { name: 'Sulfur',   color: 0xe6c62e, radius: 0.60, valence: 2 },
+      P:  { name: 'Phosphorus', color: 0xff8000, radius: 0.62, valence: 3 },
+      F:  { name: 'Fluorine', color: 0x8fe050, radius: 0.42, valence: 1 },
+      Br: { name: 'Bromine',  color: 0xa62929, radius: 0.64, valence: 1 },
+      I:  { name: 'Iodine',   color: 0x9440c4, radius: 0.70, valence: 1 },
+      K:  { name: 'Potassium', color: 0x8f40d4, radius: 0.70, valence: 1 },
+      Ca: { name: 'Calcium',  color: 0x54e05a, radius: 0.68, valence: 2 },
+      Mg: { name: 'Magnesium', color: 0x7ee02e, radius: 0.64, valence: 2 },
+      Si: { name: 'Silicon',  color: 0xa0a0a0, radius: 0.62, valence: 4 },
+      B:  { name: 'Boron',    color: 0xffb5b5, radius: 0.52, valence: 3 },
+      Al: { name: 'Aluminium', color: 0xbfa6a6, radius: 0.64, valence: 3 },
+      Li: { name: 'Lithium',  color: 0xcc80ff, radius: 0.56, valence: 1 },
+      Zn: { name: 'Zinc',     color: 0x7d80b0, radius: 0.62, valence: 2 },
+      Fe: { name: 'Iron',     color: 0xe06633, radius: 0.64, valence: 3 },
+    };
+
+    /**
+     * VSEPR geometries. Each is the real set of directions the bonds point in,
+     * so a molecule built here has the same shape it has in the world.
+     */
+    const T = Math.PI / 180;
+    function dirs(kind) {
+      switch (kind) {
+        case 'linear':
+          return [new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1, 0, 0)];
+        case 'bent': {                       // 104.5° — water
+          const a = 104.5 * T / 2;
+          return [
+            new THREE.Vector3(Math.sin(a), Math.cos(a), 0),
+            new THREE.Vector3(-Math.sin(a), Math.cos(a), 0),
+          ];
+        }
+        case 'pyramidal': {                  // 107° — ammonia
+          const t = 107 * T;
+          const c = Math.cos(t), s = Math.sqrt(1 - c * c);
+          const out = [];
+          for (let i = 0; i < 3; i++) {
+            const p = (i / 3) * Math.PI * 2;
+            out.push(new THREE.Vector3(Math.cos(p) * s, -c * 0.75 + 0.55, Math.sin(p) * s).normalize());
+          }
+          return out;
+        }
+        case 'trigonal': {
+          const out = [];
+          for (let i = 0; i < 3; i++) {
+            const p = (i / 3) * Math.PI * 2;
+            out.push(new THREE.Vector3(Math.cos(p), 0, Math.sin(p)));
+          }
+          return out;
+        }
+        case 'tetrahedral':                  // 109.47° — methane
+          return [
+            new THREE.Vector3(1, 1, 1), new THREE.Vector3(1, -1, -1),
+            new THREE.Vector3(-1, 1, -1), new THREE.Vector3(-1, -1, 1),
+          ].map(v => v.normalize());
+        default:
+          return [new THREE.Vector3(1, 0, 0)];
+      }
+    }
+
+    const SHAPE_LABEL = {
+      linear: 'Linear', bent: 'Bent', pyramidal: 'Pyramidal',
+      trigonal: 'Trigonal planar', tetrahedral: 'Tetrahedral', chain: 'Chain', ionic: 'Ionic pair',
+    };
+    const SHAPE_ANGLE = {
+      linear: '180°', bent: '104.5°', pyramidal: '107°',
+      trigonal: '120°', tetrahedral: '109.5°', chain: '109.5°', ionic: '—',
+    };
+
+    /* =====================================================================
+       1. LEVELS — each opens with a real question, not a topic
+       ===================================================================== */
+    const LEVELS = [
+      {
+        id: 'water', formula: 'H₂O', name: 'Water',
+        question: 'Why does water bead into <b>drops</b> instead of spreading flat?',
+        need: { O: 1, H: 2 }, center: 'O', shape: 'bent', polar: true,
+        test: 'drops', reveal: 'Water is <b>bent</b> — not straight.',
+        title: 'Water is bent — and that is the whole story.',
+        facts: [
+          ['The shape', 'Oxygen holds two pairs of electrons that take up room, so the two hydrogens are pushed down to <b>104.5°</b> instead of lying flat at 180°. Water is a V, not a line.'],
+          ['Why it beads', 'Because it is bent, one end of the molecule is slightly negative and the other slightly positive. Water molecules stick to each other — so a drop pulls itself into a ball.'],
+          ['Why ice floats', 'When water freezes, that bent shape forces the molecules into an open hexagonal lattice with gaps in it. Ice takes up <b>more</b> space than the water it came from, so it floats. Almost nothing else in nature does this.'],
+        ],
+      },
+      {
+        id: 'co2', formula: 'CO₂', name: 'Carbon dioxide',
+        question: 'Three atoms, just like water. So why is <b>CO₂ a gas</b> you breathe out?',
+        need: { C: 1, O: 2 }, center: 'C', shape: 'linear', polar: false,
+        test: 'gas', reveal: 'Carbon dioxide is <b>straight</b> — the pulls cancel.',
+        title: 'Same number of atoms. Completely different shape.',
+        facts: [
+          ['The shape', 'Carbon has no spare electron pairs pushing anything aside, so the two oxygens sit on exactly opposite sides — <b>180°</b>, perfectly straight.'],
+          ['Why that matters', 'Each C=O bond does pull electrons, but the two pulls point in exactly opposite directions and cancel out. The molecule as a whole has no positive or negative end.'],
+          ['The result', 'With no charged ends, CO₂ molecules barely stick to one another — so it is a gas at room temperature, while water, with almost the same mass, is a liquid.'],
+        ],
+      },
+      {
+        id: 'methane', formula: 'CH₄', name: 'Methane',
+        question: 'Draw methane on paper and it looks flat. <b>Is it?</b>',
+        need: { C: 1, H: 4 }, center: 'C', shape: 'tetrahedral', polar: false,
+        test: 'spin', reveal: 'Methane is a <b>pyramid</b> — never a flat cross.',
+        title: 'Flat on paper. A pyramid in reality.',
+        facts: [
+          ['The shape', 'Four bonds around one carbon push as far from each other as they can get. In three dimensions that means the corners of a <b>tetrahedron</b>, at 109.5° — not a flat cross at 90°.'],
+          ['Why paper lies', 'Every textbook draws CH₄ as a plus sign because paper is flat. That picture hides the single most important fact about carbon chemistry.'],
+          ['Why it matters', 'This tetrahedral carbon is the building block of every fuel, every plastic and every molecule in your body. Get the shape wrong and none of organic chemistry makes sense.'],
+        ],
+      },
+      {
+        id: 'ammonia', formula: 'NH₃', name: 'Ammonia',
+        question: 'Nitrogen has three bonds. Do they sit <b>flat</b> like a triangle?',
+        need: { N: 1, H: 3 }, center: 'N', shape: 'pyramidal', polar: true,
+        test: 'spin', reveal: 'Ammonia is a <b>pyramid</b> — a hidden pair pushes it down.',
+        title: 'A pyramid, not a triangle.',
+        facts: [
+          ['The shape', 'Nitrogen has three bonds <b>and</b> one leftover pair of electrons. That spare pair takes up space too, pressing the three hydrogens down into a pyramid at about 107°.'],
+          ['The invisible part', 'The lone pair is the part you cannot see and the part that does the most. It is why ammonia has a sharp smell, why it dissolves in water, and why it acts as a base.'],
+          ['The lesson', 'What is missing from a molecule shapes it as much as what is there.'],
+        ],
+      },
+      {
+        id: 'oil', formula: 'C₆H₁₄', name: 'Oil (hexane)',
+        question: 'Why does oil <b>refuse</b> to mix with water?',
+        need: { C: 6, H: 14 }, center: null, shape: 'chain', polar: false,
+        test: 'separate', reveal: 'A plain chain — <b>no charge anywhere</b>.',
+        title: 'No bend. No charge. No friendship with water.',
+        facts: [
+          ['The shape', 'A long zig-zag chain of tetrahedral carbons, wrapped in hydrogens. Every bond is almost perfectly balanced, so no part of it carries a charge.'],
+          ['Why it will not mix', 'Water molecules stick hard to each other because they are bent and charged. An oil molecule has nothing to offer them — so water squeezes it out rather than letting it in.'],
+          ['Not repulsion', 'Oil is not being pushed away. It is simply not being invited in. Chemists call it <i>hydrophobic</i>, which means water-fearing — but the fear is entirely on water\'s side.'],
+        ],
+      },
+      {
+        id: 'salt', formula: 'NaCl', name: 'Salt',
+        question: 'Why does salt <b>vanish</b> in water but not in oil?',
+        need: { Na: 1, Cl: 1 }, center: null, shape: 'ionic', polar: true,
+        test: 'dissolve', reveal: 'Two <b>charged ions</b>, not a molecule.',
+        title: 'Water pulls salt apart, one ion at a time.',
+        facts: [
+          ['What happens', 'Sodium gives an electron to chlorine, so one becomes positive and one negative. In dry salt they lock together in a crystal.'],
+          ['Why water wins', 'Water is bent, so it has a negative end and a positive end. Its negative ends crowd around each sodium, its positive ends around each chloride, and they tow the crystal apart.'],
+          ['Why oil cannot', 'Oil has no charged ends to grip with. Salt sits in oil completely untouched — the same substance, a totally different outcome, decided by shape.'],
+        ],
+      },
+      {
+        id: 'soap', formula: 'C₃H₇NaO₂', name: 'Soap',
+        question: 'Water hates oil. So how does <b>soap</b> get grease off a plate?',
+        need: { Na: 1, O: 2, C: 3, H: 7 }, center: null, shape: 'chain', polar: 'both',
+        test: 'soap', reveal: 'One end loves water. The other <b>avoids</b> it.',
+        title: 'Soap is a molecule with two personalities.',
+        facts: [
+          ['The trick', 'One end is charged and loves water. The other end is a plain carbon chain that loves oil. A soap molecule can hold both at once.'],
+          ['What it does', 'The oily tails bury themselves in the grease while the charged heads face outward into the water. The grease ends up wrapped in a ball with a water-friendly skin.'],
+          ['The result', 'That ball floats away with the rinse water. Soap does not dissolve grease — it <b>ferries</b> it. And it works only because of the shape of one molecule.'],
+        ],
+      },
+    ];
+
+    /* =====================================================================
+       MOLECULE LIBRARY
+       Every entry is a real compound. Homologous series are generated rather
+       than typed out — which is also how chemistry organises them: each step
+       adds one carbon and the shape logic stays identical.
+       ===================================================================== */
+    const SUBS = ['', '', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉', '₁₀', '₁₁', '₁₂',
+      '₁₃', '₁₄', '₁₅', '₁₆', '₁₇', '₁₈', '₁₉', '₂₀', '₂₁', '₂₂', '₂₃', '₂₄',
+      '₂₅', '₂₆', '₂₇', '₂₈', '₂₉', '₃₀', '₃₁', '₃₂', '₃₃', '₃₄'];
+    const sub = n => (n === 1 ? '' : (SUBS[n] ?? String(n)));
+    const formulaOf = (need, order) =>
+      (order ?? Object.keys(need)).filter(k => need[k]).map(k => k + sub(need[k])).join('');
+
+    function mol(id, name, need, center, shape, fact, order) {
+      return {
+        id, name, need, center, shape,
+        formula: formulaOf(need, order),
+        question: `Build <b>${name}</b>. What shape does it take?`,
+        polar: null,                       // derived from electronegativity at run time
+        title: fact,
+        facts: [['What it is', fact]],
+      };
+    }
+
+    const LIBRARY = [];
+    const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+
+    // ---- diatomics and simple linear molecules ----
+    [['H2', 'Hydrogen', { H: 2 }, 'The lightest molecule there is.'],
+    ['O2', 'Oxygen gas', { O: 2 }, 'Every breath you take is looking for this molecule.'],
+    ['N2', 'Nitrogen gas', { N: 2 }, 'Nearly four fifths of the air around you.'],
+    ['F2', 'Fluorine', { F: 2 }, 'The most reactive element of all.'],
+    ['Cl2', 'Chlorine', { Cl: 2 }, 'A green gas used in tiny amounts to make water safe.'],
+    ['Br2', 'Bromine', { Br: 2 }, 'One of only two elements that is liquid at room temperature.'],
+    ['I2', 'Iodine', { I: 2 }, 'A purple solid that turns straight into vapour.'],
+    ['HF', 'Hydrogen fluoride', { H: 1, F: 1 }, 'So attracted to itself that it boils far higher than it should.'],
+    ['HCl', 'Hydrogen chloride', { H: 1, Cl: 1 }, 'Dissolve it in water and you have the acid in your stomach.'],
+    ['HBr', 'Hydrogen bromide', { H: 1, Br: 1 }, 'A sharp gas that fumes in damp air.'],
+    ['HI', 'Hydrogen iodide', { H: 1, I: 1 }, 'The weakest of the four hydrogen halides, because iodine is so large.'],
+    ['CO', 'Carbon monoxide', { C: 1, O: 1 }, 'Odourless and deadly — it takes oxygen\'s place in your blood.'],
+    ['CS2', 'Carbon disulfide', { C: 1, S: 2 }, 'Straight like CO₂, but heavier and far more flammable.'],
+    ['HCN', 'Hydrogen cyanide', { H: 1, C: 1, N: 1 }, 'Straight as a rod, and one of the fastest poisons known.'],
+    ['N2O', 'Nitrous oxide', { N: 2, O: 1 }, 'Laughing gas — used by dentists long before proper anaesthetics.'],
+    ].forEach(([id, name, need, fact]) => LIBRARY.push(mol(id, name, need, null, 'linear', fact)));
+
+    // ---- bent, pyramidal, trigonal and tetrahedral ----
+    LIBRARY.push(
+      mol('H2S', 'Hydrogen sulfide', { H: 2, S: 1 }, 'S', 'bent', 'The smell of rotten eggs. Bent like water, but far less sticky.', ['H', 'S']),
+      mol('SO2', 'Sulfur dioxide', { S: 1, O: 2 }, 'S', 'bent', 'Bent, not straight — which is why it dissolves and makes acid rain.'),
+      mol('NO2', 'Nitrogen dioxide', { N: 1, O: 2 }, 'N', 'bent', 'The brown haze over a busy city.'),
+      mol('H2O2', 'Hydrogen peroxide', { H: 2, O: 2 }, 'O', 'bent', 'Water with one extra oxygen — enough to bleach hair.', ['H', 'O']),
+      mol('PH3', 'Phosphine', { P: 1, H: 3 }, 'P', 'pyramidal', 'Ammonia\'s heavier cousin, and considerably more dangerous.'),
+      mol('PCl3', 'Phosphorus trichloride', { P: 1, Cl: 3 }, 'P', 'pyramidal', 'A pyramid, because phosphorus keeps one pair of electrons to itself.'),
+      mol('BF3', 'Boron trifluoride', { B: 1, F: 3 }, 'B', 'trigonal', 'Perfectly flat — boron has no spare electrons to push anything down.'),
+      mol('BCl3', 'Boron trichloride', { B: 1, Cl: 3 }, 'B', 'trigonal', 'Flat, unlike phosphorus trichloride. Same three bonds, different shape.'),
+      mol('AlCl3', 'Aluminium chloride', { Al: 1, Cl: 3 }, 'Al', 'trigonal', 'Sits in most antiperspirants, in a much gentler form.'),
+      mol('SO3', 'Sulfur trioxide', { S: 1, O: 3 }, 'S', 'trigonal', 'Perfectly flat, and the last step before sulfuric acid.'),
+      mol('CH2O', 'Formaldehyde', { C: 1, H: 2, O: 1 }, 'C', 'trigonal', 'Flat as a page, and used to preserve things for a very long time.', ['C', 'H', 'O']),
+      mol('SiH4', 'Silane', { Si: 1, H: 4 }, 'Si', 'tetrahedral', 'Methane with silicon instead of carbon — and it bursts into flame in air.'),
+      mol('CCl4', 'Carbon tetrachloride', { C: 1, Cl: 4 }, 'C', 'tetrahedral', 'Once used in fire extinguishers, until we learnt how toxic it is.'),
+      mol('CF4', 'Carbon tetrafluoride', { C: 1, F: 4 }, 'C', 'tetrahedral', 'Four fluorines pulling equally — so the pulls cancel completely.'),
+      mol('CH2Cl2', 'Dichloromethane', { C: 1, H: 2, Cl: 2 }, 'C', 'tetrahedral', 'A powerful solvent — it strips paint straight off wood.', ['C', 'H', 'Cl']),
+      mol('CHCl3', 'Chloroform', { C: 1, H: 1, Cl: 3 }, 'C', 'tetrahedral', 'Once used as an anaesthetic, until safer ones were found.', ['C', 'H', 'Cl']),
+      // NH4+ is deliberately absent: it needs a fourth, dative bond on nitrogen and
+      // carries a charge, neither of which this valence model represents honestly.
+      mol('SiCl4', 'Silicon tetrachloride', { Si: 1, Cl: 4 }, 'Si', 'tetrahedral', 'The starting point for the silicon in every computer chip.'),
+    );
+
+    // ---- alkanes ----
+    const ALKANE = ['Methane', 'Ethane', 'Propane', 'Butane', 'Pentane', 'Hexane', 'Heptane',
+      'Octane', 'Nonane', 'Decane', 'Undecane', 'Dodecane', 'Tridecane', 'Tetradecane',
+      'Pentadecane', 'Hexadecane', 'Heptadecane', 'Octadecane', 'Nonadecane', 'Icosane'];
+    range(2, 20).forEach(n => LIBRARY.push(mol(`alkane${n}`, ALKANE[n - 1],
+      { C: n, H: 2 * n + 2 }, null, 'chain',
+      n === 4 ? 'The gas in a cigarette lighter.'
+        : n === 8 ? 'The molecule petrol is measured against — hence "octane rating".'
+          : `A chain of ${n} carbons. Every extra carbon makes it heavier and harder to boil.`,
+      ['C', 'H'])));
+
+    // ---- alkenes and alkynes ----
+    const ALKENE = ['', 'Ethene', 'Propene', 'Butene', 'Pentene', 'Hexene', 'Heptene', 'Octene',
+      'Nonene', 'Decene', 'Undecene', 'Dodecene', 'Tridecene', 'Tetradecene', 'Pentadecene'];
+    range(2, 14).forEach(n => LIBRARY.push(mol(`alkene${n}`, ALKENE[n - 1],
+      { C: n, H: 2 * n }, null, 'chain',
+      n === 2 ? 'The molecule almost every plastic in your home is built from.'
+        : `A ${n}-carbon chain with a double bond, which makes it far more reactive.`,
+      ['C', 'H'])));
+
+    const ALKYNE = ['', 'Ethyne', 'Propyne', 'Butyne', 'Pentyne', 'Hexyne', 'Heptyne', 'Octyne',
+      'Nonyne', 'Decyne', 'Undecyne', 'Dodecyne', 'Tridecyne'];
+    range(2, 12).forEach(n => LIBRARY.push(mol(`alkyne${n}`, ALKYNE[n - 1],
+      { C: n, H: 2 * n - 2 }, null, 'chain',
+      n === 2 ? 'Burns hot enough to cut steel — welders call it acetylene.'
+        : `A ${n}-carbon chain holding a triple bond, the tightest grip carbon can manage.`,
+      ['C', 'H'])));
+
+    // ---- alcohols, acids, amines, thiols ----
+    const ALC = ['Methanol', 'Ethanol', 'Propanol', 'Butanol', 'Pentanol', 'Hexanol',
+      'Heptanol', 'Octanol', 'Nonanol', 'Decanol', 'Undecanol', 'Dodecanol',
+      'Tridecanol', 'Tetradecanol', 'Pentadecanol'];
+    range(1, 15).forEach(n => LIBRARY.push(mol(`alc${n}`, ALC[n - 1],
+      { C: n, H: 2 * n + 2, O: 1 }, null, 'chain',
+      n === 1 ? 'Looks and smells like drinking alcohol, but will blind you.'
+        : n === 2 ? 'The alcohol in every drink — and a fuel in its own right.'
+          : `A ${n}-carbon chain with an OH end that still likes water.`,
+      ['C', 'H', 'O'])));
+
+    const ACID = ['Formic acid', 'Acetic acid', 'Propanoic acid', 'Butanoic acid',
+      'Pentanoic acid', 'Hexanoic acid', 'Heptanoic acid', 'Octanoic acid',
+      'Nonanoic acid', 'Decanoic acid', 'Undecanoic acid', 'Dodecanoic acid', 'Tridecanoic acid'];
+    range(1, 13).forEach(n => LIBRARY.push(mol(`acid${n}`, ACID[n - 1],
+      { C: n, H: 2 * n, O: 2 }, null, 'chain',
+      n === 1 ? 'What an ant injects when it bites you.'
+        : n === 2 ? 'Vinegar. The sourness is this molecule giving away a hydrogen.'
+          : n === 4 ? 'Responsible for the smell of rancid butter and sweaty feet.'
+            : `A ${n}-carbon acid — the OOH end is what makes it sour.`,
+      ['C', 'H', 'O'])));
+
+    const AMINE = ['Methylamine', 'Ethylamine', 'Propylamine', 'Butylamine', 'Pentylamine',
+      'Hexylamine', 'Heptylamine', 'Octylamine', 'Nonylamine', 'Decylamine', 'Undecylamine'];
+    range(1, 11).forEach(n => LIBRARY.push(mol(`amine${n}`, AMINE[n - 1],
+      { C: n, H: 2 * n + 3, N: 1 }, null, 'chain',
+      n === 1 ? 'Smells strongly of rotting fish — most amines do.'
+        : `A ${n}-carbon chain ending in nitrogen, which makes it a base.`,
+      ['C', 'H', 'N'])));
+
+    const THIOL = ['Methanethiol', 'Ethanethiol', 'Propanethiol', 'Butanethiol', 'Pentanethiol',
+      'Hexanethiol', 'Heptanethiol', 'Octanethiol', 'Nonanethiol'];
+    range(1, 9).forEach(n => LIBRARY.push(mol(`thiol${n}`, THIOL[n - 1],
+      { C: n, H: 2 * n + 2, S: 1 }, null, 'chain',
+      n === 1 ? 'Added to natural gas on purpose, so you can smell a leak.'
+        : n === 4 ? 'A close relative of what a skunk sprays.'
+          : `A ${n}-carbon chain ending in sulfur — and sulfur always smells.`,
+      ['C', 'H', 'S'])));
+
+    // ---- haloalkanes ----
+    const HALN = { F: 'fluoride', Cl: 'chloride', Br: 'bromide', I: 'iodide' };
+    const STEM = ['', 'Methyl', 'Ethyl', 'Propyl', 'Butyl', 'Pentyl', 'Hexyl', 'Heptyl'];
+    range(1, 4).forEach(n => {
+      for (const X of ['F', 'Cl', 'Br', 'I']) {
+        LIBRARY.push(mol(`hal${n}${X}`, `${STEM[n]} ${HALN[X]}`,
+          { C: n, H: 2 * n + 1, [X]: 1 }, n === 1 ? 'C' : null,
+          n === 1 ? 'tetrahedral' : 'chain',
+          `A ${n}-carbon chain with one ${ELEMENT[X].name.toLowerCase()} in place of a hydrogen.`,
+          ['C', 'H', X]));
+      }
+    });
+
+    // ---- ionic compounds ----
+    for (const [m, mn] of Object.entries({ Li: 'Lithium', Na: 'Sodium', K: 'Potassium' })) {
+      for (const [x, xn] of Object.entries(HALN)) {
+        if (m === 'Na' && x === 'Cl') continue;            // table salt is a landmark level
+        LIBRARY.push(mol(`${m}${x}`, `${mn} ${xn}`, { [m]: 1, [x]: 1 }, null, 'ionic',
+          `${mn} hands one electron over, and the two ions lock together.`, [m, x]));
+      }
+    }
+    for (const [m, mn] of Object.entries({ Mg: 'Magnesium', Ca: 'Calcium', Zn: 'Zinc' })) {
+      for (const [x, xn] of Object.entries({ O: 'oxide', S: 'sulfide' })) {
+        LIBRARY.push(mol(`${m}${x}`, `${mn} ${xn}`, { [m]: 1, [x]: 1 }, null, 'ionic',
+          `${mn} gives away two electrons at once, so the pull is very strong.`, [m, x]));
+      }
+      for (const x of ['Cl', 'Br', 'I']) {
+        LIBRARY.push(mol(`${m}${x}2`, `${mn} ${HALN[x]}`, { [m]: 1, [x]: 2 }, m, 'bent',
+          `${mn} loses two electrons, so it needs two partners.`, [m, x]));
+      }
+    }
+
+    // ---- named everyday molecules ----
+    LIBRARY.push(
+      mol('glucose', 'Glucose', { C: 6, H: 12, O: 6 }, null, 'chain', 'The sugar your body actually runs on.', ['C', 'H', 'O']),
+      mol('fructose', 'Fructose', { C: 6, H: 12, O: 6 }, null, 'chain', 'Same formula as glucose, different shape — and it tastes sweeter.', ['C', 'H', 'O']),
+      mol('acetone', 'Acetone', { C: 3, H: 6, O: 1 }, null, 'chain', 'Nail varnish remover. It dissolves what water cannot touch.', ['C', 'H', 'O']),
+      mol('ether', 'Diethyl ether', { C: 4, H: 10, O: 1 }, null, 'chain', 'The first proper anaesthetic, used in surgery from 1846.', ['C', 'H', 'O']),
+      mol('urea', 'Urea', { C: 1, H: 4, N: 2, O: 1 }, 'C', 'trigonal', 'How your body dumps leftover nitrogen — and the first organic molecule ever made in a lab.', ['C', 'H', 'N', 'O']),
+      mol('OCS', 'Carbonyl sulfide', { O: 1, C: 1, S: 1 }, 'C', 'linear', 'Straight, but not symmetrical — so unlike CO₂ it is slightly polar.', ['O', 'C', 'S']),
+      mol('SiH2Cl2', 'Dichlorosilane', { Si: 1, H: 2, Cl: 2 }, 'Si', 'tetrahedral', 'Used to grow the silicon crystals inside every computer chip.', ['Si', 'H', 'Cl']),
+    );
+
+    /* =====================================================================
+       CHAPTERS
+       Five stretches, each teaching one idea. Molecules are sorted into them by
+       what they are, then cut into levels of six.
+       ===================================================================== */
+    const CHAPTERS = [
+      { name: 'First shapes', blurb: 'Atoms, bonds, and why shape is not decoration.' },
+      { name: 'Carbon & life', blurb: 'Chains, rings and the element everything alive is built from.' },
+      { name: 'Acids, bases & salts', blurb: 'Charge, ions, and what dissolving really means.' },
+      { name: 'Everyday chemistry', blurb: 'The molecules in your kitchen, your fuel tank and your body.' },
+      { name: 'Advanced', blurb: 'Longer chains, heavier atoms, trickier geometry.' },
+    ];
+
+    function chapterOf(m) {
+      const id = m.id;
+      const n = parseInt((id.match(/\d+/) ?? ['0'])[0], 10);
+      if (['water', 'co2', 'methane', 'ammonia'].includes(id)) return 0;
+      if (/^(alkane|alkene|alkyne)/.test(id)) {
+        if ((id.startsWith('alkane') && n >= 11) || (id.startsWith('alkene') && n >= 7)
+          || (id.startsWith('alkyne') && n >= 6)) return 4;
+        return 1;
+      }
+      if (/^hal\d/.test(id) || id === 'oil') return 1;
+      if (/^acid/.test(id)) return n >= 6 ? 4 : 2;
+      if (id === 'salt' || /^(Li|Na|K)(F|Cl|Br|I)$/.test(id) || /^(Mg|Ca|Zn)/.test(id)) return 2;
+      if (/^(alc|amine|thiol)\d/.test(id)) {
+        if (id.startsWith('alc') && n >= 7) return 4;
+        return 3;
+      }
+      if (['glucose', 'fructose', 'acetone', 'ether', 'soap', 'urea'].includes(id)) return 3;
+      if (['SiCl4', 'SiH2Cl2', 'OCS', 'CS2', 'HCN', 'AlCl3', 'BCl3', 'PCl3', 'SO3'].includes(id)) return 4;
+      return 0;
+    }
+
+    {
+      const all = [...LEVELS, ...LIBRARY];
+      all.forEach(m => { m.chapter = chapterOf(m); });
+      all.sort((a, b) => a.chapter - b.chapter);
+      LEVELS.length = 0;
+      LEVELS.push(...all);
+      // slice each chapter into levels of six
+      CHAPTERS.forEach((ch, ci) => {
+        ch.molecules = LEVELS.map((m, i) => ({ m, i })).filter(x => x.m.chapter === ci);
+        ch.levels = [];
+        for (let k = 0; k < ch.molecules.length; k += 6) {
+          ch.levels.push(ch.molecules.slice(k, k + 6));
+        }
+      });
+    }
+
+    /* =====================================================================
+       2. STATE
+       ===================================================================== */
+    const $ = id => document.getElementById(id);
+    const KEY = 'bond.progress.v1';
+
+    let progress = load();
+    function load() {
+      try { const r = localStorage.getItem(KEY); if (r) return JSON.parse(r); } catch (e) { /* blocked */ }
+      return { done: [] };
+    }
+    function save() { try { localStorage.setItem(KEY, JSON.stringify(progress)); } catch (e) { /* blocked */ } }
+    const unlocked = () => Math.min(LEVELS.length, progress.done.length + 1);
+
+    let levelIdx = 0;
+    let level = LEVELS[0];
+    let atoms = [];          // { el, mesh, pos, bonds:[] }
+    let bonds = [];          // { a, b, mesh }
+    let solved = false;
+    let testing = false;
+
+    /* =====================================================================
+       3. THREE.JS SETUP
+       ===================================================================== */
+    let renderer, scene, camera, raycaster, dragPlane;
+    let root, moleculeGroup, effectGroup, previewBond, hemi, benchMesh;
+
+    function init() {
+      const canvas = document.createElement('canvas');
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+      if (!renderer.getContext()) throw new Error('no webgl');
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.1;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      $('app').appendChild(canvas);
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x081019);
+      // fog colour matches the lower half of the dome so shelving dissolves into it
+      scene.fog = new THREE.Fog(0x091320, 20, 46);
+
+      camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 120);
+      camera.position.set(0, 3.4, 11);
+
+      // studio-style lighting: one key, one cool fill, one rim
+      const key = new THREE.DirectionalLight(0xffffff, 2.4);
+      key.position.set(6, 10, 8);
+      key.castShadow = true;
+      key.shadow.mapSize.set(2048, 2048);
+      key.shadow.camera.left = -12; key.shadow.camera.right = 12;
+      key.shadow.camera.top = 12; key.shadow.camera.bottom = -12;
+      key.shadow.bias = -0.0008;
+      scene.add(key);
+
+      const fill = new THREE.DirectionalLight(0x6fb6ff, 0.85);
+      fill.position.set(-8, 4, -4);
+      scene.add(fill);
+
+      const rim = new THREE.DirectionalLight(0x4dd6c1, 0.7);
+      rim.position.set(0, 3, -10);
+      scene.add(rim);
+
+      hemi = new THREE.HemisphereLight(0x9fc4e8, 0x0d1218, 0.7);
+      scene.add(hemi);
+
+      // bench: a soft disc the molecule sits over, so it never floats in a void
+      const bench = new THREE.Mesh(
+        new THREE.CircleGeometry(13, 64),
+        // glossier than before so the mirrored atoms below read as a reflection
+        new THREE.MeshStandardMaterial({ color: 0x16202c, roughness: 0.58, metalness: 0.22 }),
+      );
+      bench.rotation.x = -Math.PI / 2;
+      bench.position.y = -3.2;
+      bench.receiveShadow = true;
+      scene.add(bench);
+      benchMesh = bench;
+
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(4.4, 4.55, 80),
+        new THREE.MeshBasicMaterial({ color: 0x1e3a44, transparent: true, opacity: 0.7, side: THREE.DoubleSide }),
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = -3.18;
+      scene.add(ring);
+
+      root = new THREE.Group(); scene.add(root);
+      moleculeGroup = new THREE.Group(); root.add(moleculeGroup);
+      effectGroup = new THREE.Group(); root.add(effectGroup);
+
+      // reused preview of the bond that is about to form
+      previewBond = new THREE.Mesh(bondGeo, new THREE.MeshBasicMaterial({
+        color: 0x4dd6c1, transparent: true, opacity: 0, depthWrite: false,
+      }));
+      previewBond.visible = false;
+      root.add(previewBond);
+
+      buildEnvironment();
+
+      raycaster = new THREE.Raycaster();
+      dragPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+
+      addEventListener('resize', onResize);
+      renderer.domElement.addEventListener('pointerdown', onDown);
+      addEventListener('pointermove', onMove);
+      addEventListener('pointerup', onUp);
+    }
+
+    function onResize() {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    }
+
+    /* =====================================================================
+       4. ATOM + BOND MESHES
+       ===================================================================== */
+    const sphereGeo = new THREE.SphereGeometry(1, 40, 30);
+    const bondGeo = new THREE.CylinderGeometry(1, 1, 1, 18);
+    const slotGeo = new THREE.SphereGeometry(0.085, 12, 10);
+
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    /**
+     * Where an atom's bonds would point if it were full. Used for the faint
+     * capacity markers, so what the child sees is real chemistry rather than
+     * decoration: carbon shows four directions because carbon has four.
+     */
+    function slotDirsFor(valence) {
+      if (valence >= 4) return dirs('tetrahedral');
+      if (valence === 3) return dirs('pyramidal');
+      if (valence === 2) return dirs('bent');
+      return [new THREE.Vector3(0, 1, 0)];
+    }
+
+    /** A small floating label so the child sees which element they just placed. */
+    function symbolSprite(el) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d');
+      g.clearRect(0, 0, 128, 128);
+      g.font = 'bold 74px "Segoe UI", system-ui, sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = 'rgba(0,0,0,0.55)';
+      g.fillText(el, 65, 68);
+      g.fillStyle = '#eaf0f7';
+      g.fillText(el, 64, 66);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: tex, transparent: true, opacity: 0, depthTest: false,
+      }));
+      sp.scale.setScalar(0.85);
+      return sp;
+    }
+
+    function makeAtomMesh(el) {
+      const e = ELEMENT[el];
+      const mat = new THREE.MeshPhysicalMaterial({
+        color: e.color, roughness: 0.28, metalness: 0.05,
+        clearcoat: 0.9, clearcoatRoughness: 0.15,
+        sheen: 0.4, sheenColor: new THREE.Color(0xffffff),
+      });
+      const m = new THREE.Mesh(sphereGeo, mat);
+      m.scale.setScalar(e.radius);
+      m.castShadow = true; m.receiveShadow = true;
+      return m;
+    }
+
+    function makeBondMesh() {
+      // each bond owns its material so it can glow independently while it forms
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xc8d4e2, roughness: 0.35, metalness: 0.25,
+        emissive: new THREE.Color(0x4dd6c1), emissiveIntensity: 0,
+      });
+      const m = new THREE.Mesh(bondGeo, mat);
+      m.castShadow = true;
+      return m;
+    }
+
+    /* =====================================================================
+       THE LAB — depth and colour behind the molecule.
+       Everything here is deliberately desaturated and dim: the molecule must
+       stay the brightest, sharpest, most saturated thing on screen.
+       ===================================================================== */
+    let dust = null, reflectionGroup = null;
+
+    function gradientTexture(top, bottom) {
+      const c = document.createElement('canvas');
+      c.width = 4; c.height = 256;
+      const g = c.getContext('2d');
+      const grad = g.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, top);
+      grad.addColorStop(0.55, '#0a141d');
+      grad.addColorStop(1, bottom);
+      g.fillStyle = grad; g.fillRect(0, 0, 4, 256);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    }
+
+    function radialTexture(inner, outer) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 256;
+      const g = c.getContext('2d');
+      const grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+      grad.addColorStop(0, inner);
+      grad.addColorStop(1, outer);
+      g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    }
+
+    function buildEnvironment() {
+      // ---- gradient sky dome ----
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(60, 32, 24),
+        new THREE.MeshBasicMaterial({
+          map: gradientTexture('#0d1a24', '#071016'),
+          side: THREE.BackSide, depthWrite: false, fog: false,
+        }),
+      );
+      scene.add(dome);
+
+      // ---- teal glow directly behind the molecule ----
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: radialTexture('rgba(77,214,193,0.30)', 'rgba(77,214,193,0)'),
+        transparent: true, depthWrite: false, depthTest: false, fog: false,
+      }));
+      glow.scale.set(26, 26, 1);
+      glow.position.set(0, 0.6, -8);
+      glow.renderOrder = -10;
+      scene.add(glow);
+
+      // ---- distant shelving, well beyond the fog so it never competes ----
+      const shelfMat = new THREE.MeshStandardMaterial({ color: 0x16202c, roughness: 1 });
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2 + 0.2;
+        const r = 27 + (i % 3) * 2.5;
+        const h = 5 + (i % 4) * 2.2;
+        const unit = new THREE.Mesh(new THREE.BoxGeometry(3.4, h, 1.2), shelfMat);
+        unit.position.set(Math.cos(a) * r, h / 2 - 3.2, Math.sin(a) * r);
+        unit.rotation.y = -a;
+        scene.add(unit);
+        for (let s = 1; s < 4; s++) {           // shelf boards read as a silhouette
+          const board = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.12, 1.3), shelfMat);
+          board.position.set(unit.position.x, -3.2 + (h / 4) * s, unit.position.z);
+          board.rotation.y = -a;
+          scene.add(board);
+        }
+      }
+
+      // ---- floating dust ----
+      const N = 40;
+      const pos = new Float32Array(N * 3);
+      const drift = [];
+      for (let i = 0; i < N; i++) {
+        pos[i * 3] = (Math.random() - 0.5) * 22;
+        pos[i * 3 + 1] = Math.random() * 9 - 3;
+        pos[i * 3 + 2] = (Math.random() - 0.5) * 18;
+        drift.push({
+          sx: (Math.random() - 0.5) * 0.09,
+          sy: 0.03 + Math.random() * 0.05,
+          ph: Math.random() * Math.PI * 2,
+        });
+      }
+      const dg = new THREE.BufferGeometry();
+      dg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      dust = new THREE.Points(dg, new THREE.PointsMaterial({
+        size: 0.055, color: 0xbfe6dd, transparent: true, opacity: 0.32,
+        depthWrite: false, sizeAttenuation: true,
+      }));
+      dust.userData.drift = drift;
+      scene.add(dust);
+
+      // ---- a cheap mirrored copy of the atoms, dimmed, under the bench ----
+      reflectionGroup = new THREE.Group();
+      reflectionGroup.scale.y = -1;
+      reflectionGroup.position.y = -6.4;      // 2 × bench height
+      scene.add(reflectionGroup);
+    }
+
+    /** Keeps the faint reflection in step with the real atoms. */
+    function updateReflection() {
+      if (!reflectionGroup) return;
+      while (reflectionGroup.children.length > atoms.length) {
+        const m = reflectionGroup.children.pop();
+        reflectionGroup.remove(m); m.material.dispose();
+      }
+      atoms.forEach((a, i) => {
+        let m = reflectionGroup.children[i];
+        if (!m) {
+          m = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial({
+            transparent: true, opacity: 0.1, depthWrite: false,
+          }));
+          reflectionGroup.add(m);
+        }
+        m.material.color.setHex(ELEMENT[a.el].color);
+        m.position.copy(a.mesh.position);
+        m.scale.copy(a.mesh.scale).multiplyScalar(0.95);
+        m.material.opacity = 0.1 * (1 - dim * 0.6);
+      });
+    }
+
+    /** Generic floating text, used for element symbols and bond-angle readouts. */
+    function textSprite(text, px = 74, color = '#eaf0f7', scale = 0.85) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 128;
+      const g = c.getContext('2d');
+      g.font = `bold ${px}px "Segoe UI", system-ui, sans-serif`;
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = 'rgba(0,0,0,0.6)';
+      g.fillText(text, 129, 66);
+      g.fillStyle = color;
+      g.fillText(text, 128, 64);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: tex, transparent: true, opacity: 0, depthTest: false,
+      }));
+      sp.scale.set(scale * 2, scale, 1);
+      return sp;
+    }
+
+    /**
+     * Draws the real bond angle in 3D, not just as a number in a panel.
+     * This is the whole point of the game: the child must SEE why two molecules
+     * with the same atom count behave differently.
+     */
+    let guideGroup = null;
+
+    function clearGuides() {
+      if (!guideGroup) return;
+      root.remove(guideGroup);
+      guideGroup.traverse(o => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) o.material.dispose();
+      });
+      guideGroup = null;
+    }
+
+    function showAngleGuide() {
+      clearGuides();
+      if (!solved) return;
+      guideGroup = new THREE.Group();
+      root.add(guideGroup);
+
+      const centre = atoms.find(a => a.el === level.center);
+      const guideMat = new THREE.MeshBasicMaterial({
+        color: 0x4dd6c1, transparent: true, opacity: 0, depthTest: false,
+      });
+
+      if (level.shape === 'linear' && centre) {
+        // a straight rod through the central atom says "180°" better than an arc
+        const ends = centre.bonds.slice(0, 2);
+        if (ends.length === 2) {
+          const dir = ends[1].mesh.position.clone().sub(ends[0].mesh.position);
+          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, dir.length() * 1.25, 8), guideMat);
+          rod.position.copy(centre.mesh.position);
+          rod.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+          guideGroup.add(rod);
+        }
+      } else if (centre && centre.bonds.length >= 2) {
+        // an arc swept between the first two bonds
+        const o = centre.mesh.position;
+        const v1 = centre.bonds[0].mesh.position.clone().sub(o).normalize();
+        const v2 = centre.bonds[1].mesh.position.clone().sub(o).normalize();
+        const total = v1.angleTo(v2);
+        const axis = new THREE.Vector3().crossVectors(v1, v2).normalize();
+        const r = 0.78;
+        const pts = [];
+        for (let i = 0; i <= 26; i++) {
+          const v = v1.clone().applyAxisAngle(axis, total * (i / 26)).multiplyScalar(r);
+          pts.push(v.add(o));
+        }
+        const tube = new THREE.Mesh(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 30, 0.022, 8, false), guideMat);
+        guideGroup.add(tube);
+
+        // faint rays along each bond so the angle is clearly "between these two"
+        for (const v of [v1, v2]) {
+          const ray = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.9, 6), guideMat);
+          ray.position.copy(o).addScaledVector(v, 0.95);
+          ray.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v);
+          guideGroup.add(ray);
+        }
+      }
+
+      const label = SHAPE_ANGLE[level.shape];
+      if (label && label !== '—') {
+        const sp = textSprite(label, 66, '#9fe8dc', 0.62);
+        const o = centre ? centre.mesh.position.clone() : new THREE.Vector3();
+        sp.position.copy(o).add(new THREE.Vector3(0, 1.25, 0));
+        guideGroup.add(sp);
+      }
+      guideGroup.userData.fade = 0;
+    }
+
+    /** A bright bead that runs along a new bond — the "energy" of the connection. */
+    function energyPulse(from, to) {
+      const m = new THREE.Mesh(
+        new THREE.SphereGeometry(0.11, 12, 10),
+        new THREE.MeshBasicMaterial({ color: 0xd8fff8, transparent: true, opacity: 1 }),
+      );
+      m.position.copy(from);
+      m.userData.pulse = { from: from.clone(), to: to.clone(), t: 0 };
+      effectGroup.add(m);
+    }
+
+    let nextAtomId = 1;
+    const atomById = id => atoms.find(a => a.id === id) ?? null;
+
+    function addAtom(el, at, opts = {}) {
+      const mesh = makeAtomMesh(el);
+      const p = at ?? new THREE.Vector3(
+        (Math.random() - 0.5) * 5.5, (Math.random() - 0.5) * 3.2 + 0.4, 0,
+      );
+      mesh.position.copy(p);
+      moleculeGroup.add(mesh);
+      const a = {
+        el, mesh, bonds: [], id: opts.id ?? nextAtomId++,
+        seed: Math.random() * Math.PI * 2,   // gives each atom its own idle rhythm
+        hover: 0, glow: 0, slotShow: 0,
+      };
+      if (opts.id && opts.id >= nextAtomId) nextAtomId = opts.id + 1;
+      mesh.userData.atom = a;
+      atoms.push(a);
+      mesh.scale.setScalar(0.01);
+      a.popT = 0;
+
+      // faint capacity markers — one per bond this element can still make
+      const slots = new THREE.Group();
+      const ds = slotDirsFor(ELEMENT[el].valence);
+      const slotMat = new THREE.MeshBasicMaterial({
+        color: 0x4dd6c1, transparent: true, opacity: 0, depthWrite: false,
+      });
+      for (const d of ds) {
+        const s = new THREE.Mesh(slotGeo, slotMat);
+        s.position.copy(d).multiplyScalar(ELEMENT[el].radius * 1.85);
+        slots.add(s);
+      }
+      mesh.add(slots);
+      a.slots = slots; a.slotMat = slotMat;
+
+      // spawn flourish: a ring, a few sparks, and the element symbol
+      if (opts.record !== false || opts.effects) {
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.28, 0.36, 30),
+          new THREE.MeshBasicMaterial({
+            color: 0x4dd6c1, transparent: true, opacity: 0.85,
+            side: THREE.DoubleSide, depthWrite: false,
+          }),
+        );
+        ring.position.copy(p); ring.userData.ping = 0;
+        effectGroup.add(ring);
+        for (let i = 0; i < 9; i++) snapSpark(p);
+      }
+      const sp = symbolSprite(el);
+      sp.position.copy(p).add(new THREE.Vector3(0, ELEMENT[el].radius + 0.55, 0));
+      sp.userData.label = 0.85;          // seconds visible
+      effectGroup.add(sp);
+      a.label = sp;
+      if (opts.record !== false) {
+        pushHistory({ type: 'atom', id: a.id, el, pos: { x: p.x, y: p.y, z: p.z } });
+      }
+      refreshUI();
+      demoCheck();
+      return a;
+    }
+
+    function removeAtomById(id) {
+      const a = atomById(id);
+      if (!a) return;
+      for (const bd of bonds.filter(b => b.a === a || b.b === a)) removeBondObject(bd);
+      moleculeGroup.remove(a.mesh);
+      atoms = atoms.filter(x => x !== a);
+      if (selected === a) selected = null;
+      refreshUI();
+    }
+
+    /* ---------- history: place atom / make bond, both reversible ---------- */
+    const HISTORY_MAX = 50;
+    const history = { stack: [], idx: -1 };
+
+    function pushHistory(action) {
+      history.stack.length = history.idx + 1;      // anything redoable is now void
+      history.stack.push(action);
+      if (history.stack.length > HISTORY_MAX) history.stack.shift();
+      history.idx = history.stack.length - 1;
+      updateHistoryButtons();
+    }
+
+    function resetHistory() { history.stack = []; history.idx = -1; updateHistoryButtons(); }
+
+    function updateHistoryButtons() {
+      const u = $('btnUndo'), r = $('btnRedo');
+      if (u) u.disabled = history.idx < 0;
+      if (r) r.disabled = history.idx >= history.stack.length - 1;
+    }
+
+    /** Both undo and redo re-run completion, so a molecule can never stay wrongly solved. */
+    function revalidate() {
+      solved = false;
+      snapTargets = null;
+      $('btnTest').disabled = true;
+      checkComplete();
+      refreshUI();
+    }
+
+    function remakeBond(aId, bId) {
+      const a = atomById(aId), b = atomById(bId);
+      if (a && b) makeBond(a, b, { record: false });
+    }
+
+    function undo() {
+      if (testing || history.idx < 0) return;
+      const act = history.stack[history.idx--];
+      if (act.type === 'atom') removeAtomById(act.id);
+      else if (act.type === 'bond') breakBondByIds(act.aId, act.bId, { record: false });
+      else if (act.type === 'unbond') remakeBond(act.aId, act.bId);
+      revalidate(); updateHistoryButtons();
+      toast('Undone', 'info');
+    }
+
+    function redo() {
+      if (testing || history.idx >= history.stack.length - 1) return;
+      const act = history.stack[++history.idx];
+      if (act.type === 'atom') {
+        addAtom(act.el, new THREE.Vector3(act.pos.x, act.pos.y, act.pos.z), { record: false, id: act.id });
+      } else if (act.type === 'bond') {
+        remakeBond(act.aId, act.bId);
+      } else if (act.type === 'unbond') {
+        breakBondByIds(act.aId, act.bId, { record: false });
+      }
+      revalidate(); updateHistoryButtons();
+      toast('Redone', 'info');
+    }
+
+    function bondCount(a) { return a.bonds.length; }
+
+    function canBond(a, b) {
+      if (a === b) return false;
+      if (a.bonds.includes(b)) return false;
+      if (bondCount(a) >= ELEMENT[a.el].valence) return false;
+      if (bondCount(b) >= ELEMENT[b.el].valence) return false;
+      // Two hydrogens only bond when hydrogen is all there is — that is H₂ itself.
+      // In any other molecule an H-H bond is a mistake, so it stays blocked.
+      if (a.el === 'H' && b.el === 'H') {
+        return Object.keys(level.need).every(k => k === 'H');
+      }
+      return true;
+    }
+
+    function makeBond(a, b, opts = {}) {
+      const mesh = makeBondMesh();
+      moleculeGroup.add(mesh);
+      const bd = { a, b, mesh, anim: 0, hover: 0 };
+      mesh.userData.bond = bd;
+      bonds.push(bd);
+      a.bonds.push(b); b.bonds.push(a);
+
+      // Step 1 — magnetic pull: both atoms settle toward the real bond distance
+      const ideal = (ELEMENT[a.el].radius + ELEMENT[b.el].radius) * 1.55;
+      const gap = b.mesh.position.clone().sub(a.mesh.position);
+      const over = gap.length() - ideal;
+      if (Math.abs(over) > 0.01) {
+        const step = gap.normalize().multiplyScalar(over * 0.5);
+        a.mesh.position.add(step);
+        b.mesh.position.sub(step);
+      }
+
+      // Step 4 — both atoms react to being connected
+      a.punch = 1; b.punch = 1;
+      // Step 3 — energy travels from one to the other
+      energyPulse(a.mesh.position, b.mesh.position);
+
+      if (opts.record !== false) pushHistory({ type: 'bond', aId: a.id, bId: b.id });
+      toast('Bond formed', 'info');
+      refreshUI();
+      demoCheck();
+      checkComplete();
+      return bd;
+    }
+
+    /** Removes the mesh and the mutual references, without touching history. */
+    function removeBondObject(bd) {
+      moleculeGroup.remove(bd.mesh);
+      bonds = bonds.filter(x => x !== bd);
+      bd.a.bonds = bd.a.bonds.filter(x => x !== bd.b);
+      bd.b.bonds = bd.b.bonds.filter(x => x !== bd.a);
+    }
+
+    function breakBondByIds(aId, bId, opts = {}) {
+      const bd = bonds.find(x =>
+        (x.a.id === aId && x.b.id === bId) || (x.a.id === bId && x.b.id === aId));
+      if (bd) breakBond(bd, opts);
+    }
+
+    /**
+     * Breaking a bond is a first-class action, not a hidden one: the child sees it
+     * snap, hears it, and can undo it. Before this existed a mistake meant clearing
+     * the whole molecule and starting again.
+     */
+    function breakBond(bd, opts = {}) {
+      const mid = bd.a.mesh.position.clone().lerp(bd.b.mesh.position, 0.5);
+      removeBondObject(bd);
+      for (let i = 0; i < 8; i++) snapSpark(mid);
+      ping(mid);
+      if (opts.record !== false) pushHistory({ type: 'unbond', aId: bd.a.id, bId: bd.b.id });
+      toast('Bond broken', 'warn');
+      revalidate();
+    }
+
+    function snapSpark(pos) {
+      const m = new THREE.Mesh(
+        new THREE.SphereGeometry(0.05, 8, 6),
+        new THREE.MeshBasicMaterial({ color: 0x9fe8dc, transparent: true, opacity: 0.9 }),
+      );
+      m.position.copy(pos);
+      m.userData.spark = new THREE.Vector3(
+        (Math.random() - 0.5) * 2.4, (Math.random() - 0.5) * 2.4, (Math.random() - 0.5) * 2.4,
+      );
+      m.userData.sparkLife = 0.55;
+      effectGroup.add(m);
+    }
+
+    function updateBondMesh(bd, dt) {
+      const p1 = bd.a.mesh.position, p2 = bd.b.mesh.position;
+      const mid = p1.clone().add(p2).multiplyScalar(0.5);
+      const dir = p2.clone().sub(p1);
+      const len = dir.length();
+
+      // Step 2 — the bond grows outward from the centre in ~450ms
+      if (bd.anim < 1) bd.anim = Math.min(1, bd.anim + (dt ?? 0.016) / 0.45);
+      const g = 1 - Math.pow(1 - bd.anim, 3);
+      const overshoot = Math.sin(g * Math.PI) * 0.03;
+
+      bd.mesh.position.copy(mid);
+      bd.mesh.scale.set(0.115 + overshoot, len * g, 0.115 + overshoot);
+      bd.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+
+      // Step 5 — the teal glow settles back to an ordinary grey bond
+      const forming = 1 - bd.anim;
+      bd.mesh.material.emissiveIntensity = forming * 1.6 + bd.hover * 0.7;
+    }
+
+    function clearMolecule() {
+      for (const a of atoms) moleculeGroup.remove(a.mesh);
+      for (const b of bonds) moleculeGroup.remove(b.mesh);
+      atoms = []; bonds = []; solved = false; testing = false;
+      if (molView.on) exitMolView();
+      $('btnMolView').disabled = true;
+      clearEffects();
+      clearGuides();
+      clearPolarity();
+      reveal.on = false; reveal.phase = -1;
+      camDistTarget = 11; dim = 0;
+      setRevealText('', '', '');
+      refreshUI();
+    }
+
+    function clearEffects() {
+      while (effectGroup.children.length) {
+        const c = effectGroup.children.pop();
+        effectGroup.remove(c);
+      }
+    }
+
+    /* =====================================================================
+       5. SNAPPING TO REAL GEOMETRY
+       ===================================================================== */
+    function currentCounts() {
+      const c = {};
+      for (const a of atoms) c[a.el] = (c[a.el] || 0) + 1;
+      return c;
+    }
+
+    function countsMatch() {
+      const c = currentCounts();
+      const need = level.need;
+      const keys = new Set([...Object.keys(c), ...Object.keys(need)]);
+      for (const k of keys) if ((c[k] || 0) !== (need[k] || 0)) return false;
+      return true;
+    }
+
+    function allBonded() {
+      if (atoms.length < 2) return false;
+      // every atom must be attached to something, and the graph must be one piece
+      const seen = new Set([atoms[0]]);
+      const stack = [atoms[0]];
+      while (stack.length) {
+        const cur = stack.pop();
+        for (const nb of cur.bonds) if (!seen.has(nb)) { seen.add(nb); stack.push(nb); }
+      }
+      return seen.size === atoms.length;
+    }
+
+    let snapTargets = null;
+
+    /* =====================================================================
+       CINEMATIC COMPLETION — the signature moment of the game
+       Recognition → shape forms → the real angle is shown → hero → discovery
+       ===================================================================== */
+    const REVEAL = [
+      { t: 0.30, kicker: '', line: 'MOLECULE COMPLETE', sub: '' },
+      { t: 1.00, kicker: '', line: '', sub: '' },                      // atoms travel
+      { t: 2.10, kicker: 'Bond angle', line: '', sub: '' },            // angle guide on
+      { t: 1.00, kicker: '', line: '', sub: '' },                      // hero framing
+      { t: 2.20, kicker: 'Discovery', line: 'THAT IS THE REAL SHAPE', sub: '' },
+    ];
+
+    const reveal = { on: false, phase: -1, t: 0 };
+    let camDist = 11, camDistTarget = 11, dim = 0;
+
+    function setRevealText(kicker, line, sub) {
+      const k = $('rvKicker'), l = $('rvLine'), s = $('rvSub');
+      k.textContent = kicker || ''; l.textContent = line || ''; s.innerHTML = sub || '';
+      k.classList.toggle('on', !!kicker);
+      l.classList.toggle('on', !!line);
+      s.classList.toggle('on', !!sub);
+    }
+
+    function startReveal() {
+      if (reducedMotion) { endReveal(); return; }
+      reveal.on = true; reveal.phase = 0; reveal.t = 0;
+      $('btnTest').disabled = true;
+      setStatus('Watch the shape form…');
+      setRevealText('', REVEAL[0].line, '');
+    }
+
+    function enterPhase(i) {
+      reveal.phase = i; reveal.t = 0;
+      const p = REVEAL[i];
+      if (i === 2) {
+        showAngleGuide();
+        setRevealText(SHAPE_ANGLE[level.shape] === '—' ? '' : 'Bond angle', '', '');
+      } else if (i === 3) {
+        camDistTarget = 8.4;                 // move in close
+        setRevealText('', '', '');
+      } else if (i === 4) {
+        setRevealText('Discovery', p.line, level.reveal ?? level.title);
+      } else {
+        setRevealText(p.kicker, p.line, p.sub);
+      }
+    }
+
+    function endReveal() {
+      reveal.on = false; reveal.phase = -1;
+      camDistTarget = 11;
+      setRevealText('', '', '');
+      $('btnTest').disabled = false;
+      $('btnMolView').disabled = false;
+      toast('That is the real shape of ' + level.name, 'good');
+      setStatus('Shape locked — <b>Test it</b>, or take a closer look');
+    }
+
+    function updateReveal(dt) {
+      // background dims during the reveal so the molecule is the brightest thing
+      const wantDim = molView.on || (reveal.on && reveal.phase >= 2) ? 1 : 0;
+      dim += (wantDim - dim) * Math.min(1, dt * 3);
+      if (hemi) hemi.intensity = 0.7 * (1 - dim * 0.55);
+      if (benchMesh) benchMesh.material.color.setHex(dim > 0.5 ? 0x0c131b : 0x111823);
+
+      camDist += (camDistTarget - camDist) * Math.min(1, dt * 2.4);
+
+      if (guideGroup) {
+        const want = molView.on || (reveal.on && reveal.phase >= 2) ? 1 : 0;
+        guideGroup.userData.fade += (want - guideGroup.userData.fade) * Math.min(1, dt * 4);
+        guideGroup.traverse(o => {
+          if (o.material && 'opacity' in o.material) {
+            o.material.opacity = guideGroup.userData.fade * (o.isSprite ? 1 : 0.75);
+          }
+        });
+      }
+
+      if (!reveal.on) return;
+      reveal.t += dt;
+      if (reveal.t >= REVEAL[reveal.phase].t) {
+        if (reveal.phase >= REVEAL.length - 1) endReveal();
+        else enterPhase(reveal.phase + 1);
+      }
+    }
+
+    /** Clicking anywhere skips straight to the end of the reveal. */
+    function skipReveal() {
+      if (!reveal.on) return false;
+      if (!guideGroup) showAngleGuide();
+      endReveal();
+      return true;
+    }
+
+    function checkComplete() {
+      if (solved) return;
+      if (!countsMatch() || !allBonded()) return;
+      solved = true;
+      buildSnapTargets();
+      refreshUI();          // solved flips the shape/angle/polarity readout on
+      startReveal();
+    }
+
+    /** Computes where every atom should sit for the molecule's true geometry. */
+    function buildSnapTargets() {
+      snapTargets = new Map();
+      const shape = level.shape;
+
+      if (shape === 'ionic') {
+        atoms.forEach((a, i) => snapTargets.set(a, new THREE.Vector3(i === 0 ? -1.4 : 1.4, 0, 0)));
+        return;
+      }
+
+      if (shape === 'chain') {
+        // zig-zag carbon backbone with hydrogens fanned off it
+        const heavy = atoms.filter(a => a.el !== 'H');
+        const hs = atoms.filter(a => a.el === 'H');
+        const step = 1.35;
+        heavy.forEach((a, i) => {
+          const x = (i - (heavy.length - 1) / 2) * step;
+          snapTargets.set(a, new THREE.Vector3(x, (i % 2 ? 0.42 : -0.42), 0));
+        });
+        let hi = 0;
+        for (const h of hs) {
+          const host = heavy[hi % heavy.length];
+          const base = snapTargets.get(host).clone();
+          const k = Math.floor(hi / heavy.length);
+          const ang = (k / 3) * Math.PI * 2 + (hi % 2) * 0.9;
+          base.add(new THREE.Vector3(Math.cos(ang) * 0.35, Math.sin(ang) * 0.9, Math.cos(ang * 1.7) * 0.85));
+          snapTargets.set(h, base);
+          hi++;
+        }
+        return;
+      }
+
+      const centre = atoms.find(a => a.el === level.center) ?? atoms[0];
+      snapTargets.set(centre, new THREE.Vector3(0, 0, 0));
+      const others = atoms.filter(a => a !== centre);
+      const ds = dirs(shape);
+      const bondLen = 1.5;
+      others.forEach((a, i) => {
+        const d = ds[i % ds.length].clone();
+        snapTargets.set(a, d.multiplyScalar(bondLen));
+      });
+    }
+
+    /* =====================================================================
+       6. INTERACTION — click shelf to add, drag to move, proximity bonds
+       ===================================================================== */
+    const pointer = new THREE.Vector2();
+    let dragging = null, orbiting = false, lastX = 0, lastY = 0;
+    let yaw = 0, pitch = 0.12;
+    let selected = null, downX = 0, downY = 0, moved = 0, pendingBond = null, hoveredBond = null;
+
+    function setPointer(e) {
+      pointer.x = (e.clientX / innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / innerHeight) * 2 + 1;
+    }
+
+    function highlight(a, on) {
+      if (!a) return;
+      a.mesh.material.emissive = new THREE.Color(0x2b6a7a);
+      a.mesh.material.emissiveIntensity = on ? 0.75 : 0;
+    }
+
+    function pickAtom(e) {
+      setPointer(e);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(atoms.map(a => a.mesh));
+      return hits.length ? hits[0].object.userData.atom : null;
+    }
+
+    function pickBond(e) {
+      setPointer(e);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(bonds.map(b => b.mesh));
+      return hits.length ? hits[0].object.userData.bond : null;
+    }
+
+    function onDown(e) {
+      if (testing) return;
+      if (skipReveal()) return;
+      downX = e.clientX; downY = e.clientY; moved = 0;
+      const hit = pickAtom(e);
+      if (hit) {
+        dragging = hit;
+        highlight(hit, true);
+        return;
+      }
+      // clicking a bond breaks it — the child's way out of a mistake
+      const bd = pickBond(e);
+      if (bd && !solved) { pendingBond = bd; return; }
+      orbiting = true; lastX = e.clientX; lastY = e.clientY;
+    }
+
+    /** The pair the player is currently about to bond, if any. */
+    let approach = null;
+
+    function findApproach(a) {
+      let best = null;
+      for (const other of atoms) {
+        if (!canBond(a, other)) continue;
+        const d = a.mesh.position.distanceTo(other.mesh.position);
+        const reach = (ELEMENT[a.el].radius + ELEMENT[other.el].radius) * 1.9 + 0.35;
+        if (d < reach * 1.75 && (!best || d < best.d)) best = { other, d, reach };
+      }
+      return best;
+    }
+
+    function onMove(e) {
+      moved = Math.max(moved, Math.hypot(e.clientX - downX, e.clientY - downY));
+      if (orbiting) {
+        yaw += (e.clientX - lastX) * 0.006;
+        pitch = Math.max(-0.7, Math.min(0.9, pitch + (e.clientY - lastY) * 0.004));
+        lastX = e.clientX; lastY = e.clientY;
+        return;
+      }
+      if (!dragging) {
+        // hover feedback on whatever is under the pointer
+        const hit = pickAtom(e);
+        for (const a of atoms) a.hoverWanted = (a === hit);
+        hoveredBond = hit ? null : pickBond(e);
+        document.body.style.cursor = (hit || hoveredBond) ? 'pointer' : 'default';
+        return;
+      }
+      setPointer(e);
+      raycaster.setFromCamera(pointer, camera);
+      const hit = new THREE.Vector3();
+      // drag on a plane facing the camera, through the atom's current depth
+      const n = new THREE.Vector3();
+      camera.getWorldDirection(n);
+      dragPlane.setFromNormalAndCoplanarPoint(n, dragging.mesh.position);
+      if (raycaster.ray.intersectPlane(dragPlane, hit)) {
+        const local = root.worldToLocal(hit.clone());
+        dragging.mesh.position.copy(local);
+      }
+
+      // Atoms react before they connect: the nearest compatible partner lights up
+      // and gently draws the dragged atom in, so the child feels the chemistry.
+      approach = solved ? null : findApproach(dragging);
+      if (approach && !reducedMotion) {
+        const target = approach.other.mesh.position;
+        const dir = target.clone().sub(dragging.mesh.position);
+        const want = dir.length() - approach.reach * 0.72;
+        if (want > 0) dragging.mesh.position.addScaledVector(dir.normalize(), want * 0.12);
+      }
+    }
+
+    function onUp() {
+      orbiting = false;
+      if (pendingBond) {
+        const bd = pendingBond; pendingBond = null;
+        if (moved < 6 && bonds.includes(bd)) breakBond(bd);
+        return;
+      }
+      if (!dragging) return;
+      const atom = dragging;
+      dragging = null;
+      approach = null;
+
+      // A tap rather than a drag: tap one atom, then another, and they bond.
+      // Far easier than dragging for young players and on touch screens.
+      if (moved < 6) {
+        highlight(atom, false);
+        if (selected && selected !== atom) {
+          if (canBond(selected, atom)) {
+            const a = selected;
+            highlight(selected, false); selected = null;
+            makeBond(a, atom);
+          } else {
+            highlight(selected, false);
+            selected = atom; highlight(atom, true);
+            toast('Those two cannot bond — try another pair', 'warn');
+          }
+        } else if (selected === atom) {
+          highlight(atom, false); selected = null;
+        } else {
+          selected = atom; highlight(atom, true);
+          setStatus('Now tap the atom you want to join it to');
+        }
+        return;
+      }
+
+      highlight(atom, false);
+      if (selected) { highlight(selected, false); selected = null; }
+
+      // dragged: bond to anything close enough
+      if (!solved) {
+        for (const other of atoms) {
+          if (!canBond(atom, other)) continue;
+          const d = atom.mesh.position.distanceTo(other.mesh.position);
+          const reach = (ELEMENT[atom.el].radius + ELEMENT[other.el].radius) * 1.9 + 0.35;
+          if (d < reach) { makeBond(atom, other); break; }
+        }
+      }
+    }
+
+    /* =====================================================================
+       7. TESTS — the payoff for each molecule
+       ===================================================================== */
+    function runTest() {
+      if (!solved || testing) return;
+      testing = true;
+      $('btnTest').disabled = true;
+      clearEffects();
+      setStatus('Watch what the shape does…');
+
+      const kind = level.test;
+      if (!kind) {
+        // library molecules have no bespoke experiment: show the polarity instead
+        buildPolarity();
+        if (polarityGroup) polarityGroup.userData.fade = 1;
+        setTimeout(() => { clearPolarity(); finishLevel(); }, 1800);
+        return;
+      }
+      if (kind === 'drops') showDipole(true), spawnDroplets();
+      else if (kind === 'gas') showDipole(false), spawnEscape();
+      else if (kind === 'spin') spawnOrbitTrail();
+      else if (kind === 'separate') spawnWaterWall();
+      else if (kind === 'dissolve') spawnDissolve();
+      else if (kind === 'soap') spawnSoap();
+
+      setTimeout(finishLevel, 3400);
+    }
+
+    /** Draws the + and − ends so polarity becomes something you can see. */
+    function showDipole(polar) {
+      if (!polar) {
+        const bar = new THREE.Mesh(
+          new THREE.BoxGeometry(4.6, 0.06, 0.06),
+          new THREE.MeshBasicMaterial({ color: 0x8fa3b8 }),
+        );
+        effectGroup.add(bar);
+        return;
+      }
+      const centre = atoms.find(a => a.el === level.center) ?? atoms[0];
+      const neg = new THREE.Mesh(
+        new THREE.SphereGeometry(0.95, 24, 20),
+        new THREE.MeshBasicMaterial({ color: 0xff5b4a, transparent: true, opacity: 0.22 }),
+      );
+      neg.position.copy(centre.mesh.position);
+      neg.position.y += 0.55;
+      effectGroup.add(neg);
+
+      for (const a of atoms) {
+        if (a === centre) continue;
+        const pos = new THREE.Mesh(
+          new THREE.SphereGeometry(0.6, 20, 16),
+          new THREE.MeshBasicMaterial({ color: 0x4aa8ff, transparent: true, opacity: 0.24 }),
+        );
+        pos.position.copy(a.mesh.position);
+        effectGroup.add(pos);
+      }
+    }
+
+    function spawnDroplets() {
+      for (let i = 0; i < 26; i++) {
+        const s = 0.12 + Math.random() * 0.16;
+        const m = new THREE.Mesh(
+          new THREE.SphereGeometry(s, 14, 12),
+          new THREE.MeshPhysicalMaterial({
+            color: 0x63b8ff, roughness: 0.05, transmission: 0.6,
+            transparent: true, opacity: 0.65, clearcoat: 1,
+          }),
+        );
+        const a = Math.random() * Math.PI * 2, r = 2.6 + Math.random() * 2.4;
+        m.position.set(Math.cos(a) * r, Math.random() * 2.4 - 1, Math.sin(a) * r);
+        m.userData.pull = true;
+        effectGroup.add(m);
+      }
+    }
+
+    function spawnEscape() {
+      for (let i = 0; i < 30; i++) {
+        const m = new THREE.Mesh(
+          new THREE.SphereGeometry(0.09, 10, 8),
+          new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.55 }),
+        );
+        m.position.set((Math.random() - 0.5) * 6, -2 + Math.random() * 1.5, (Math.random() - 0.5) * 4);
+        m.userData.rise = 0.8 + Math.random() * 1.4;
+        effectGroup.add(m);
+      }
+    }
+
+    function spawnOrbitTrail() {
+      const g = new THREE.TorusGeometry(2.5, 0.02, 8, 90);
+      for (let i = 0; i < 3; i++) {
+        const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({
+          color: 0x4dd6c1, transparent: true, opacity: 0.35,
+        }));
+        m.rotation.set(i * 1.1, i * 0.7, i * 0.4);
+        effectGroup.add(m);
+      }
+    }
+
+    function spawnWaterWall() {
+      for (let i = 0; i < 44; i++) {
+        const m = new THREE.Mesh(
+          new THREE.SphereGeometry(0.16, 12, 10),
+          new THREE.MeshStandardMaterial({ color: 0x3b9ae1, roughness: 0.2, metalness: 0.1 }),
+        );
+        const a = (i / 44) * Math.PI * 2;
+        m.position.set(Math.cos(a) * 4.6, (Math.random() - 0.5) * 3, Math.sin(a) * 4.6);
+        m.userData.push = a;
+        effectGroup.add(m);
+      }
+    }
+
+    function spawnDissolve() {
+      for (let i = 0; i < 34; i++) {
+        const m = new THREE.Mesh(
+          new THREE.SphereGeometry(0.14, 12, 10),
+          new THREE.MeshStandardMaterial({ color: 0x3b9ae1, roughness: 0.2 }),
+        );
+        const a = Math.random() * Math.PI * 2, r = 3.4 + Math.random() * 1.6;
+        m.position.set(Math.cos(a) * r, (Math.random() - 0.5) * 2.4, Math.sin(a) * r);
+        m.userData.swarm = i % 2 === 0 ? -1 : 1;
+        effectGroup.add(m);
+      }
+    }
+
+    function spawnSoap() {
+      const grease = new THREE.Mesh(
+        new THREE.SphereGeometry(1.05, 24, 20),
+        new THREE.MeshStandardMaterial({ color: 0xd8b24a, roughness: 0.5 }),
+      );
+      grease.position.set(3.2, 0, 0);
+      grease.userData.grease = true;
+      effectGroup.add(grease);
+      for (let i = 0; i < 22; i++) {
+        const m = new THREE.Mesh(
+          new THREE.SphereGeometry(0.13, 10, 8),
+          new THREE.MeshStandardMaterial({ color: 0x3b9ae1, roughness: 0.25 }),
+        );
+        const a = (i / 22) * Math.PI * 2;
+        m.position.set(3.2 + Math.cos(a) * 2.6, Math.sin(a) * 2.6, 0);
+        m.userData.wrap = a;
+        effectGroup.add(m);
+      }
+    }
+
+    /* =====================================================================
+       8. LEVEL FLOW
+       ===================================================================== */
+    function startLevel(i) {
+      levelIdx = i; level = LEVELS[i];
+      clearMolecule();
+      snapTargets = null;
+      $('question').innerHTML = level.question;
+      $('infoTitle').textContent = level.name + '  ·  ' + level.formula;
+      $('btnTest').disabled = true;
+      selected = null; pendingBond = null;
+      resetHistory();
+      setStatus('Add atoms, then <b>tap one and tap another</b> to bond them · tap a bond to break it');
+      buildShelf();
+      hideAll();
+      refreshUI();
+    }
+
+    function finishLevel() {
+      testing = false;
+      if (!progress.done.includes(level.id)) { progress.done.push(level.id); save(); }
+      $('rEyebrow').textContent = level.formula + ' · ' + SHAPE_LABEL[level.shape];
+      $('rTitle').textContent = level.title;
+      $('rBody').innerHTML = level.facts
+        .map(([t, b]) => `<div class="fact"><div class="t">${t}</div><div class="b">${b}</div></div>`)
+        .join('');
+      $('btnNext').style.display = levelIdx + 1 < LEVELS.length ? '' : 'none';
+      $('scResult').classList.remove('hidden');
+    }
+
+    function buildShelf() {
+      const shelf = $('shelf');
+      shelf.innerHTML = '<div class="lbl">Atoms</div>';
+      for (const [el, n] of Object.entries(level.need)) {
+        const e = ELEMENT[el];
+        const b = document.createElement('button');
+        b.className = 'atom-btn';
+        b.style.setProperty('--c', '#' + e.color.toString(16).padStart(6, '0'));
+        b.innerHTML = `${el}<span class="count" data-el="${el}">${n}</span>`;
+        b.title = e.name;
+        b.onclick = () => {
+          const placed = currentCounts()[el] || 0;
+          if (placed >= n || solved) return;
+          addAtom(el);
+        };
+        shelf.appendChild(b);
+      }
+    }
+
+    function refreshUI() {
+      const c = currentCounts();
+      for (const [el, n] of Object.entries(level.need)) {
+        const badge = document.querySelector(`.count[data-el="${el}"]`);
+        if (badge) badge.textContent = String(n - (c[el] || 0));
+      }
+      $('iAtoms').textContent = `${atoms.length} / ${Object.values(level.need).reduce((a, b) => a + b, 0)}`;
+      $('iBonds').textContent = String(bonds.length);
+      $('iShape').textContent = solved ? SHAPE_LABEL[level.shape] : '—';
+      $('iAngle').textContent = solved ? SHAPE_ANGLE[level.shape] : '—';
+      $('iPolar').textContent = !solved ? '—'
+        : level.polar === 'both' ? 'Both ends'
+          : level.polar === null ? (computePolar() ? 'Yes' : 'No')
+            : (level.polar ? 'Yes' : 'No');
+    }
+
+    let toastT = 0;
+    function toast(msg, kind) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.className = kind || 'info';
+      t.style.opacity = '1';
+      toastT = 1.8;
+    }
+    function setStatus(html) { $('status').innerHTML = html; }
+
+    function ping(pos) {
+      const m = new THREE.Mesh(
+        new THREE.RingGeometry(0.2, 0.28, 28),
+        new THREE.MeshBasicMaterial({ color: 0x4dd6c1, transparent: true, opacity: 0.9, side: THREE.DoubleSide }),
+      );
+      m.position.copy(pos);
+      m.userData.ping = 0;
+      effectGroup.add(m);
+    }
+
+    /* =====================================================================
+       POLARITY — why two molecules with the same atoms behave differently.
+       Arrows are drawn from the real Pauling electronegativity difference, and
+       the net dipole is their vector sum. For CO2 that sum is zero, and the
+       child can watch the two arrows cancel.
+       ===================================================================== */
+    const EN = { H: 2.20, C: 2.55, N: 3.04, O: 3.44, Na: 0.93, Cl: 3.16 };
+
+    let polarityGroup = null;
+
+    /** Net dipole without building any meshes — used for the info panel. */
+    function computePolar() {
+      const net = new THREE.Vector3();
+      for (const bd of bonds) {
+        const ea = EN[bd.a.el] ?? 2.5, eb = EN[bd.b.el] ?? 2.5;
+        const d = Math.abs(ea - eb);
+        if (d < 0.35) continue;
+        const negA = ea > eb ? bd.a : bd.b, posA = ea > eb ? bd.b : bd.a;
+        net.add(negA.mesh.position.clone().sub(posA.mesh.position).normalize().multiplyScalar(d));
+      }
+      return net.length() >= 0.35;
+    }
+
+    function clearPolarity() {
+      if (!polarityGroup) return;
+      root.remove(polarityGroup);
+      polarityGroup.traverse(o => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) o.material.dispose();
+      });
+      polarityGroup = null;
+    }
+
+    /** A shaft with a head, pointing from a to b. */
+    function arrow(from, to, color, thickness = 0.035) {
+      const g = new THREE.Group();
+      const dir = to.clone().sub(from);
+      const len = dir.length();
+      if (len < 0.01) return g;
+      const mat = new THREE.MeshBasicMaterial({
+        color, transparent: true, opacity: 0, depthTest: false,
+      });
+      const shaft = new THREE.Mesh(
+        new THREE.CylinderGeometry(thickness, thickness, len * 0.72, 8), mat);
+      shaft.position.copy(from).addScaledVector(dir.clone().normalize(), len * 0.36);
+      const head = new THREE.Mesh(
+        new THREE.ConeGeometry(thickness * 3, len * 0.26, 10), mat);
+      head.position.copy(from).addScaledVector(dir.clone().normalize(), len * 0.85);
+      const q = new THREE.Quaternion().setFromUnitVectors(
+        new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      shaft.quaternion.copy(q); head.quaternion.copy(q);
+      g.add(shaft); g.add(head);
+      return g;
+    }
+
+    function buildPolarity() {
+      clearPolarity();
+      if (!solved || !atoms.length) return;
+      polarityGroup = new THREE.Group();
+      root.add(polarityGroup);
+
+      const net = new THREE.Vector3();
+
+      for (const bd of bonds) {
+        const ea = EN[bd.a.el] ?? 2.5, eb = EN[bd.b.el] ?? 2.5;
+        const d = Math.abs(ea - eb);
+        if (d < 0.35) continue;                       // effectively non-polar bond
+        const negAtom = ea > eb ? bd.a : bd.b;
+        const posAtom = ea > eb ? bd.b : bd.a;
+        const from = posAtom.mesh.position, to = negAtom.mesh.position;
+        polarityGroup.add(arrow(from, to, 0xffc247));
+        net.add(to.clone().sub(from).normalize().multiplyScalar(d));
+      }
+
+      // charge clouds: red where electrons gather, blue where they are pulled away
+      for (const a of atoms) {
+        const e = EN[a.el] ?? 2.5;
+        const partner = a.bonds.length ? (EN[a.bonds[0].el] ?? 2.5) : e;
+        const diff = e - partner;
+        if (Math.abs(diff) < 0.35) continue;
+        const blob = new THREE.Mesh(
+          new THREE.SphereGeometry(ELEMENT[a.el].radius * 2.1, 20, 16),
+          new THREE.MeshBasicMaterial({
+            color: diff > 0 ? 0xff5b4a : 0x4aa8ff,
+            transparent: true, opacity: 0, depthWrite: false,
+          }),
+        );
+        blob.position.copy(a.mesh.position);
+        blob.userData.cloud = true;
+        polarityGroup.add(blob);
+      }
+
+      // the verdict, in one label
+      const strength = net.length();
+      const nonPolar = strength < 0.35;
+      // sits above the molecule, clear of the angle label and the note below
+      const label = textSprite(nonPolar ? 'NET  0' : 'NET  ↑', 52,
+        nonPolar ? '#8fe6b8' : '#ffc247', 0.62);
+      label.position.set(0, 2.15, 0);
+      polarityGroup.add(label);
+
+      if (!nonPolar) {
+        const c = new THREE.Vector3();
+        for (const a of atoms) c.add(a.mesh.position);
+        c.divideScalar(atoms.length);
+        polarityGroup.add(arrow(c, c.clone().add(net.clone().normalize().multiplyScalar(1.9)),
+          0x8fe6b8, 0.055));
+      }
+
+      polarityGroup.userData.fade = 0;
+      polarityGroup.userData.nonPolar = nonPolar;
+      return nonPolar;
+    }
+
+    /* =====================================================================
+       MOLECULAR VIEW — an optional close inspection of what was built
+       ===================================================================== */
+    const molView = { on: false };
+
+    const MV_NOTE = {
+      bent: 'The two bonds pull toward oxygen and <b>do not cancel</b>, because the molecule is bent. One end ends up negative, the other positive.',
+      linear: 'Both bonds pull equally hard in <b>exactly opposite directions</b>, so the pulls cancel and the molecule has no charged end.',
+      tetrahedral: 'Four almost identical bonds spread evenly in three dimensions — the pulls <b>balance out</b> in every direction.',
+      pyramidal: 'Three bonds pushed down by a hidden pair of electrons. The pulls <b>do not cancel</b>, so the molecule is polar.',
+      chain: 'A long chain of balanced bonds. With <b>no charged end</b>, water has nothing to hold on to.',
+      ionic: 'Not really a molecule — one atom has <b>given away</b> an electron, leaving two oppositely charged ions.',
+    };
+
+    function enterMolView() {
+      if (!solved || molView.on) return;
+      molView.on = true;
+      document.body.classList.add('molview');
+      $('molview').classList.remove('hidden');
+      if (!guideGroup) showAngleGuide();
+      const nonPolar = buildPolarity();
+      $('mvShape').textContent = SHAPE_LABEL[level.shape] ?? '—';
+      $('mvAngle').textContent = SHAPE_ANGLE[level.shape] ?? '—';
+      $('mvPolar').textContent = level.polar === 'both' ? 'Both ends'
+        : (nonPolar === undefined ? (level.polar ? 'Polar' : 'Non-polar')
+          : (nonPolar ? 'Non-polar' : 'Polar'));
+      $('mvNote').innerHTML = MV_NOTE[level.shape] ?? '';
+      camDistTarget = 5.8;
+    }
+
+    function exitMolView() {
+      molView.on = false;
+      document.body.classList.remove('molview');
+      $('molview').classList.add('hidden');
+      clearPolarity();
+      camDistTarget = 11;
+    }
+
+    function updateMolView(dt) {
+      if (!polarityGroup) return;
+      const want = molView.on ? 1 : 0;
+      polarityGroup.userData.fade += (want - polarityGroup.userData.fade) * Math.min(1, dt * 3.5);
+      const f = polarityGroup.userData.fade;
+      polarityGroup.traverse(o => {
+        if (!o.material || !('opacity' in o.material)) return;
+        o.material.opacity = o.userData.cloud ? f * 0.16 : f * (o.isSprite ? 1 : 0.9);
+      });
+    }
+
+    /* =====================================================================
+       GUIDED DEMO
+       An interactive tutorial that runs inside the lab itself. The game never
+       clicks for the player: every step highlights a real target and then waits.
+       ===================================================================== */
+    const DEMO_STEPS = [
+      {
+        label: 'Step 1 of 6',
+        text: 'Every molecule starts with atoms. Press <b>O</b> on the shelf to place an Oxygen.',
+        target: () => shelfButton('O'),
+        done: () => countOf('O') >= 1,
+      },
+      {
+        label: 'Step 2 of 6',
+        text: 'Look closely — Oxygen shows <b>two</b> faint markers. That is how many bonds it can make.',
+        target: () => atomOf('O'),
+        done: () => true,
+        hold: 3.2,
+      },
+      {
+        label: 'Step 3 of 6',
+        text: 'Now press <b>H</b> to place a Hydrogen. Hydrogen can make only one bond.',
+        target: () => shelfButton('H'),
+        done: () => countOf('H') >= 1,
+      },
+      {
+        label: 'Step 4 of 6',
+        text: 'Tap the <b>Oxygen</b>, then tap the <b>Hydrogen</b>. That joins them.',
+        target: () => atomOf('O'),
+        done: () => bonds.length >= 1,
+      },
+      {
+        label: 'Step 5 of 6',
+        text: 'That is a chemical bond. Oxygen has <b>one</b> marker left — place another Hydrogen.',
+        target: () => shelfButton('H'),
+        done: () => countOf('H') >= 2,
+      },
+      {
+        label: 'Step 6 of 6',
+        text: 'Join the Oxygen to the second Hydrogen the same way.',
+        target: () => atomOf('O'),
+        done: () => bonds.length >= 2,
+      },
+    ];
+
+    const demo = { on: false, step: -1, hold: 0 };
+
+    const countOf = el => atoms.filter(a => a.el === el).length;
+    const atomOf = el => atoms.find(a => a.el === el) ?? null;
+    function shelfButton(el) {
+      const badge = document.querySelector(`.count[data-el="${el}"]`);
+      return badge ? badge.closest('.atom-btn') : null;
+    }
+
+    function startDemo() {
+      startLevel(0);                     // the demo builds water, the flagship molecule
+      demo.on = true; demo.step = -1; demo.hold = 0;
+      document.body.classList.add('demo-on');
+      $('demo').classList.remove('hidden');
+      demoNext();
+    }
+
+    function demoNext() {
+      demo.step++;
+      demo.hold = 0;
+      if (demo.step >= DEMO_STEPS.length) { finishDemo(); return; }
+      const s = DEMO_STEPS[demo.step];
+      $('dmStep').textContent = s.label;
+      $('dmText').innerHTML = s.text;
+      positionSpot(s.target());
+    }
+
+    /** Checked after every placement and every bond, so the demo follows the player. */
+    function demoCheck() {
+      if (!demo.on || demo.step < 0) return;
+      const s = DEMO_STEPS[demo.step];
+      if (s.hold) return;                // timed steps advance in the frame loop
+      if (s.done()) demoNext();
+      else positionSpot(s.target());     // target may have moved
+    }
+
+    function finishDemo() {
+      demo.on = false; demo.step = -1;
+      document.body.classList.remove('demo-on');
+      $('spot').classList.remove('on');
+      $('dmStep').textContent = 'Demo complete';
+      $('dmText').innerHTML = 'That is all bonding is. <b>Now try it yourself.</b>';
+      $('btnSkipDemo').textContent = 'Start playing';
+      setTimeout(() => {
+        $('demo').classList.add('hidden');
+        $('btnSkipDemo').textContent = 'Skip demo';
+      }, 4200);
+    }
+
+    function skipDemo() {
+      demo.on = false; demo.step = -1;
+      document.body.classList.remove('demo-on');
+      $('demo').classList.add('hidden');
+      $('spot').classList.remove('on');
+      $('btnSkipDemo').textContent = 'Skip demo';
+    }
+
+    /** Places the highlight ring over a DOM button or over an atom in the 3D scene. */
+    function positionSpot(target) {
+      const spot = $('spot');
+      if (!target) { spot.classList.remove('on'); return; }
+
+      if (target instanceof Element) {
+        const r = target.getBoundingClientRect();
+        const pad = 10;
+        spot.style.left = (r.left - pad) + 'px';
+        spot.style.top = (r.top - pad) + 'px';
+        spot.style.width = (r.width + pad * 2) + 'px';
+        spot.style.height = (r.height + pad * 2) + 'px';
+        spot.classList.add('on');
+        return;
+      }
+      // an atom: project its world position to the screen
+      const v = target.mesh.getWorldPosition(new THREE.Vector3()).project(camera);
+      const x = (v.x * 0.5 + 0.5) * innerWidth;
+      const y = (-v.y * 0.5 + 0.5) * innerHeight;
+      const size = 78;
+      spot.style.left = (x - size / 2) + 'px';
+      spot.style.top = (y - size / 2) + 'px';
+      spot.style.width = size + 'px';
+      spot.style.height = size + 'px';
+      spot.classList.add('on');
+    }
+
+    function updateDemo(dt) {
+      if (!demo.on || demo.step < 0) return;
+      const s = DEMO_STEPS[demo.step];
+      if (s.hold) {
+        demo.hold += dt;
+        if (demo.hold >= s.hold) { demoNext(); return; }
+      }
+      // keep the ring glued to a 3D target as the camera moves
+      const tgt = s.target();
+      if (tgt && !(tgt instanceof Element)) positionSpot(tgt);
+    }
+
+    /* =====================================================================
+       9. UI WIRING
+       ===================================================================== */
+    function hideAll() {
+      ['scTitle', 'scLevels', 'scResult'].forEach(id => $(id).classList.add('hidden'));
+    }
+
+    let openChapter = 0;
+
+    function buildGrid() {
+      const g = $('lvGrid');
+      const u = unlocked();
+      const total = LEVELS.length;
+      $('progTxt').innerHTML =
+        `<b>${progress.done.length}</b> of <b>${total}</b> molecules built across five chapters. ` +
+        `Every one of them is a real compound.`;
+
+      // chapter tabs
+      let tabs = $('chapTabs');
+      if (!tabs) {
+        tabs = document.createElement('div');
+        tabs.id = 'chapTabs';
+        g.parentNode.insertBefore(tabs, g);
+      }
+      tabs.innerHTML = '';
+      CHAPTERS.forEach((ch, ci) => {
+        const first = ch.molecules[0];
+        const chLocked = first ? first.i >= u : true;
+        const doneCount = ch.molecules.filter(x => progress.done.includes(x.m.id)).length;
+        const b = document.createElement('button');
+        b.className = 'chap' + (ci === openChapter ? ' on' : '') + (chLocked ? ' locked' : '');
+        b.innerHTML =
+          `<span class="cn">${ci + 1}. ${ch.name}</span>` +
+          `<span class="cc">${doneCount} / ${ch.molecules.length}</span>`;
+        if (!chLocked) b.onclick = () => { openChapter = ci; buildGrid(); };
+        tabs.appendChild(b);
+      });
+
+      $('chapBlurb') && ($('chapBlurb').textContent = CHAPTERS[openChapter].blurb);
+
+      // the molecules of the open chapter, grouped into its levels
+      g.innerHTML = '';
+      CHAPTERS[openChapter].levels.forEach((lvl, li) => {
+        const head = document.createElement('div');
+        head.className = 'lv-head';
+        const doneHere = lvl.filter(x => progress.done.includes(x.m.id)).length;
+        head.innerHTML = `<span>Level ${li + 1}</span><span>${doneHere} / ${lvl.length}</span>`;
+        g.appendChild(head);
+        const row = document.createElement('div');
+        row.className = 'lv-row';
+        for (const { m, i } of lvl) {
+          const locked = i >= u;
+          const done = progress.done.includes(m.id);
+          const el = document.createElement('div');
+          el.className = 'lv' + (locked ? ' locked' : '') + (done ? ' done' : '');
+          el.title = m.name;
+          el.innerHTML = locked
+            ? `<div class="f">🔒</div><div class="n">Locked</div>`
+            : `<div class="f">${m.formula}</div><div class="n">${m.name}</div>`;
+          if (!locked) el.onclick = () => startLevel(i);
+          row.appendChild(el);
+        }
+        g.appendChild(row);
+      });
+    }
+
+    $('btnStart').onclick = () => startLevel(Math.min(unlocked() - 1, LEVELS.length - 1));
+    $('btnLevels').onclick = () => { buildGrid(); hideAll(); $('scLevels').classList.remove('hidden'); };
+    $('btnMenu').onclick = () => { buildGrid(); hideAll(); $('scLevels').classList.remove('hidden'); };
+    $('btnBack').onclick = () => { hideAll(); $('scTitle').classList.remove('hidden'); };
+    $('btnWipe').onclick = () => { progress = { done: [] }; save(); buildGrid(); };
+    $('btnClear').onclick = () => { if (!testing) { clearMolecule(); snapTargets = null; $('btnTest').disabled = true; setStatus('Cleared — start again'); } };
+    $('btnTest').onclick = runTest;
+    $('btnUndo').onclick = undo;
+    $('btnRedo').onclick = redo;
+    $('btnMolView').onclick = enterMolView;
+    $('btnMolBack').onclick = exitMolView;
+    $('btnDemo').onclick = startDemo;
+    $('btnDemo2').onclick = startDemo;
+    $('btnSkipDemo').onclick = skipDemo;
+
+    addEventListener('keydown', e => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+      else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
+    });
+    $('btnNext').onclick = () => startLevel(Math.min(levelIdx + 1, LEVELS.length - 1));
+    $('btnAgain').onclick = () => startLevel(levelIdx);
+    $('btnToLevels').onclick = () => { buildGrid(); hideAll(); $('scLevels').classList.remove('hidden'); };
+
+    // Test handle: lets the molecule be assembled without pointer picking.
+    window.__bond = {
+      get atoms() { return atoms; },
+      get bonds() { return bonds; },
+      get solved() { return solved; },
+      canBond, makeBond, runTest, breakBond, undo, redo,
+      /**
+       * Advances the animation clock by hand so timings can be measured in a
+       * background tab. frame() clamps dt to 50 ms, so steps must be small enough
+       * that no time is silently lost.
+       */
+      tick(seconds) {
+        const step = 1 / 60;
+        const n = Math.max(1, Math.round(seconds / step));
+        let t = last;                 // continue the loop's own clock, never jump back
+        for (let i = 0; i < n; i++) { t += step * 1000; frame(t); }
+      },
+      get history() { return { len: history.stack.length, idx: history.idx }; },
+      get reveal() { return { on: reveal.on, phase: reveal.phase, t: +reveal.t.toFixed(2) }; },
+      get guide() { return !!guideGroup; },
+      get scene() { return scene; },
+      get levels() { return LEVELS; },
+      get chapters() { return CHAPTERS; },
+      startLevel,
+      get demo() { return { on: demo.on, step: demo.step }; },
+      startDemo, skipDemo, enterMolView, exitMolView,
+      get molView() { return molView.on; },
+      get polarity() {
+        return polarityGroup
+          ? { arrows: polarityGroup.children.length, nonPolar: polarityGroup.userData.nonPolar }
+          : null;
+      },
+      get reflection() { return reflectionGroup; },
+      get dust() { return dust; },
+      bondAll() {
+        // Build the heavy-atom skeleton first, then hang the hydrogens off it.
+        // Joining greedily in placement order strands atoms on larger molecules.
+        const heavy = atoms.filter(a => a.el !== 'H');
+        const light = atoms.filter(a => a.el === 'H');
+        for (let i = 1; i < heavy.length; i++) {
+          for (let j = i - 1; j >= 0; j--) {
+            if (canBond(heavy[i], heavy[j])) { makeBond(heavy[i], heavy[j]); break; }
+          }
+        }
+        for (const h of light) {
+          for (const a of heavy) if (canBond(h, a)) { makeBond(h, a); break; }
+          if (!h.bonds.length) {
+            for (const a of atoms) if (canBond(h, a)) { makeBond(h, a); break; }
+          }
+        }
+        for (const a of atoms) {
+          if (a.bonds.length) continue;
+          for (const b of atoms) if (canBond(a, b)) { makeBond(a, b); break; }
+        }
+        return { bonds: bonds.length, solved };
+      },
+    };
+
+    /* =====================================================================
+       10. LOOP
+       ===================================================================== */
+    let last = performance.now();
+    function frame(now) {
+      // clamped at both ends: a backwards timestamp would run every animation
+      // in reverse and can push positions to NaN
+      const dt = Math.max(0, Math.min((now - last) / 1000, 0.05));
+      last = now;
+
+      updateReveal(dt);
+      updateDemo(dt);
+      updateMolView(dt);
+
+      // camera orbit — distance eases in during the hero framing
+      camera.position.set(
+        Math.sin(yaw) * Math.cos(pitch) * camDist,
+        3.2 + Math.sin(pitch) * camDist * 0.6,
+        Math.cos(yaw) * Math.cos(pitch) * camDist,
+      );
+      camera.lookAt(0, 0.2, 0);
+
+      /* ---------------- atoms: spawn, idle, hover, capacity ---------------- */
+      const t = now / 1000;
+      for (const a of atoms) {
+        const base = ELEMENT[a.el].radius;
+
+        // spawn: matter assembling itself, ~220ms
+        if (a.popT !== undefined && a.popT < 1) {
+          a.popT = Math.min(1, a.popT + dt * 4.5);
+        }
+        const pop = a.popT === undefined ? 1 : 1 - Math.pow(1 - a.popT, 3);
+
+        // hover / selection response
+        a.hover += ((a.hoverWanted || selected === a || dragging === a ? 1 : 0) - a.hover)
+          * Math.min(1, dt * 12);
+
+        // approach glow — this atom is the one about to be bonded to
+        const isApproachPartner = approach && (approach.other === a || dragging === a);
+        a.glow += ((isApproachPartner ? 1 : 0) - a.glow) * Math.min(1, dt * 9);
+
+        // idle: a breath, not a bounce
+        const breathe = reducedMotion ? 0 : Math.sin(t * 0.9 + a.seed) * 0.012;
+        const spawnPunch = a.popT < 1 ? Math.sin(pop * Math.PI) * 0.12 : 0;
+        // Step 4 — a brief 2% swell the moment a bond lands on this atom
+        if (a.punch) a.punch = Math.max(0, a.punch - dt * 3.4);
+        const bondPunch = a.punch ? Math.sin(a.punch * Math.PI) * 0.022 : 0;
+        a.mesh.scale.setScalar(
+          base * (0.6 + pop * 0.4 + spawnPunch + breathe + bondPunch + a.hover * 0.035));
+        if (!reducedMotion) a.mesh.rotation.y += dt * 0.06;
+
+        // emissive: faint on hover, brighter while a bond is imminent
+        const em = a.hover * 0.35 + a.glow * 0.75;
+        a.mesh.material.emissive.setHex(0x2b6a7a);
+        a.mesh.material.emissiveIntensity = em;
+
+        // capacity markers stay invisible until they are relevant
+        const free = Math.max(0, ELEMENT[a.el].valence - a.bonds.length);
+        // during the demo the markers stay on: they are the thing being taught
+        const want = (!solved && free > 0 && (a.hover > 0.1 || a.glow > 0.1 || demo.on)) ? 0.4 : 0;
+        a.slotShow += (want - a.slotShow) * Math.min(1, dt * 8);
+        a.slotMat.opacity = a.slotShow;
+        a.slots.children.forEach((s, i) => { s.visible = i < free; });
+
+        // the element label drifts up and fades
+        if (a.label) {
+          a.label.position.copy(a.mesh.position).add(new THREE.Vector3(0, base + 0.55, 0));
+        }
+      }
+
+      /* ---------------- bond-about-to-form preview ---------------- */
+      if (approach && dragging && !solved) {
+        const p1 = dragging.mesh.position, p2 = approach.other.mesh.position;
+        const mid = p1.clone().add(p2).multiplyScalar(0.5);
+        const dir = p2.clone().sub(p1);
+        const len = dir.length();
+        previewBond.visible = true;
+        previewBond.position.copy(mid);
+        previewBond.scale.set(0.09, len, 0.09);
+        previewBond.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+        const near = 1 - Math.min(1, (approach.d - approach.reach * 0.7) / (approach.reach * 1.1));
+        previewBond.material.opacity = 0.25 + Math.max(0, near) * 0.5;
+      } else {
+        previewBond.visible = false;
+      }
+
+      // ease atoms into their real geometry once the molecule is right
+      if (solved && snapTargets) {
+        for (const a of atoms) {
+          const t = snapTargets.get(a);
+          if (t) a.mesh.position.lerp(t, 1 - Math.exp(-5 * dt));
+        }
+        if (!testing) moleculeGroup.rotation.y += dt * 0.25;
+      }
+
+      for (const b of bonds) {
+        b.hover += ((b === hoveredBond ? 1 : 0) - b.hover) * Math.min(1, dt * 12);
+        updateBondMesh(b, dt);
+      }
+
+      // effects
+      const centre = new THREE.Vector3(0, 0, 0);
+      const dead = [];
+      for (const m of effectGroup.children) {
+        const u = m.userData;
+        if (u.pull) m.position.lerp(centre, 1 - Math.exp(-1.4 * dt));
+        if (u.rise) m.position.y += u.rise * dt * 1.6;
+        if (u.push !== undefined) {
+          m.position.x += Math.cos(u.push) * dt * 1.1;
+          m.position.z += Math.sin(u.push) * dt * 1.1;
+        }
+        if (u.swarm) {
+          m.position.lerp(new THREE.Vector3(u.swarm * 1.4, 0, 0), 1 - Math.exp(-1.1 * dt));
+        }
+        if (u.wrap !== undefined) {
+          const target = new THREE.Vector3(3.2 + Math.cos(u.wrap) * 1.25, Math.sin(u.wrap) * 1.25, 0);
+          m.position.lerp(target, 1 - Math.exp(-1.6 * dt));
+        }
+        if (u.grease) m.position.x -= dt * 0.35;
+        if (u.ping !== undefined) {
+          u.ping += dt * 2.2;
+          m.scale.setScalar(1 + u.ping * 4);
+          m.material.opacity = Math.max(0, 0.9 - u.ping);
+        }
+        if (u.pulse) {
+          u.pulse.t += dt / 0.32;
+          const k = Math.min(1, u.pulse.t);
+          m.position.lerpVectors(u.pulse.from, u.pulse.to, k);
+          m.material.opacity = Math.sin(k * Math.PI);
+          m.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.7);
+          if (k >= 1) dead.push(m);
+        }
+        if (u.label !== undefined) {
+          u.label -= dt;
+          m.material.opacity = u.label > 0.5 ? Math.min(1, (0.85 - u.label) * 6) : Math.max(0, u.label * 2);
+          m.position.y += dt * 0.22;
+          if (u.label <= 0) dead.push(m);
+        }
+        if (u.spark) {
+          u.sparkLife -= dt;
+          m.position.addScaledVector(u.spark, dt);
+          u.spark.multiplyScalar(1 - 1.8 * dt);
+          m.material.opacity = Math.max(0, u.sparkLife / 0.55) * 0.9;
+          if (u.sparkLife <= 0) dead.push(m);
+        }
+      }
+
+      for (const m of dead) { effectGroup.remove(m); m.geometry.dispose(); m.material.dispose(); }
+
+      // ---- lab: drifting dust and the mirrored atoms under the bench ----
+      if (dust && !reducedMotion) {
+        const p = dust.geometry.attributes.position;
+        const d = dust.userData.drift;
+        for (let i = 0; i < d.length; i++) {
+          p.array[i * 3] += Math.sin(t * 0.25 + d[i].ph) * d[i].sx * dt;
+          p.array[i * 3 + 1] += d[i].sy * dt;
+          if (p.array[i * 3 + 1] > 6.5) p.array[i * 3 + 1] = -3.2;
+        }
+        p.needsUpdate = true;
+      }
+      updateReflection();
+
+      if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = '0'; }
+
+      renderer.render(scene, camera);
+      requestAnimationFrame(frame);
+    }
+
+    /* =====================================================================
+       11. BOOT
+       ===================================================================== */
+    try {
+      init();
+      startLevel(0);
+      hideAll();
+      $('scTitle').classList.remove('hidden');
+      requestAnimationFrame(frame);
+    } catch (e) {
+      console.error(e);
+      $('scErr').classList.remove('hidden');
+    }
+  </script>
+</body>
+
+</html>
