@@ -153,6 +153,102 @@
     .lede { color: var(--muted); font-size: 15.5px; line-height: 1.65; margin: 0 0 22px; }
     .row-btns { display: flex; gap: 11px; flex-wrap: wrap; align-items: center; }
 
+    /* ---------------- title screen ----------------
+       Full-bleed rather than a card, so the lab behind it stays part of the
+       picture instead of being hidden behind a panel. */
+    #scTitle {
+      background:
+        radial-gradient(88% 64% at 50% 0%, rgba(77, 214, 193, 0.17), transparent 62%),
+        radial-gradient(64% 56% at 85% 94%, rgba(59, 154, 225, 0.16), transparent 66%),
+        linear-gradient(180deg, rgba(6, 10, 15, 0.76), rgba(6, 10, 15, 0.95));
+      backdrop-filter: blur(4px);
+    }
+
+    .title-wrap {
+      width: min(760px, 100%); text-align: center;
+      display: flex; flex-direction: column; align-items: center;
+      animation: titleIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    @keyframes titleIn { from { opacity: 0; transform: translateY(20px); } }
+
+    /* a water molecule standing in for a logo — the game's whole thesis in 3 atoms */
+    .title-mark { width: 116px; height: 84px; animation: markFloat 6s ease-in-out infinite; }
+    @keyframes markFloat { 50% { transform: translateY(-8px); } }
+    .title-mark .bnd { stroke: rgba(234, 240, 247, 0.42); stroke-width: 5.5; stroke-linecap: round; }
+
+    .title-word {
+      margin: 12px 0 0; line-height: 0.9; letter-spacing: -0.045em; font-weight: 800;
+      font-size: clamp(62px, 14vw, 128px);
+      background: linear-gradient(96deg, #eaf0f7 10%, var(--accent) 50%, var(--accent2) 88%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      filter: drop-shadow(0 16px 44px rgba(59, 154, 225, 0.28));
+    }
+    .title-word span { -webkit-text-fill-color: var(--accent); color: var(--accent); }
+
+    .title-lede {
+      color: var(--muted); font-size: clamp(15px, 2.1vw, 17.5px); line-height: 1.66;
+      margin: 18px 0 0; max-width: 552px;
+    }
+    .title-lede b { color: var(--text); font-weight: 700; }
+
+    .title-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 30px; }
+    .btn.big { padding: 16px 30px; font-size: 16px; }
+    .btn.big .sub { font-weight: 600; font-size: 13px; opacity: 0.7; }
+
+    .title-stats {
+      display: flex; margin-top: 34px; overflow: hidden;
+      background: rgba(12, 18, 26, 0.5); border: 1px solid var(--line);
+      border-radius: 16px; backdrop-filter: blur(10px);
+    }
+    .title-stats div {
+      padding: 13px 28px; display: flex; flex-direction: column; gap: 3px;
+      border-left: 1px solid var(--line);
+    }
+    .title-stats div:first-child { border-left: 0; }
+    .title-stats b { font-size: 20px; font-weight: 750; font-variant-numeric: tabular-nums; }
+    .title-stats span {
+      font-size: 10px; font-weight: 800; letter-spacing: 0.15em;
+      text-transform: uppercase; color: var(--muted);
+    }
+
+    .title-hint { margin: 24px 0 0; font-size: 13px; color: var(--muted); }
+    .title-hint b { color: rgba(234, 240, 247, 0.82); font-weight: 700; }
+
+    /* a button pinned to the corner of a full screen overlay */
+    .corner-btn {
+      position: absolute; top: 20px; right: 20px; z-index: 4;
+      appearance: none; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700;
+      color: var(--text); background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--line); border-radius: 999px; padding: 10px 18px;
+      display: inline-flex; align-items: center; gap: 7px;
+      transition: background 0.12s, transform 0.12s;
+    }
+    .corner-btn:hover { background: rgba(255, 255, 255, 0.13); transform: translateY(-1px); }
+
+    /* ---------------- about ---------------- */
+    .who { display: flex; align-items: center; gap: 15px; margin: 18px 0 20px; }
+    .who-badge {
+      width: 56px; height: 56px; border-radius: 50%; flex: 0 0 auto;
+      display: grid; place-items: center; font-weight: 800; font-size: 19px; color: #062019;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      box-shadow: 0 10px 26px rgba(59, 154, 225, 0.3);
+    }
+    .who-name { font-size: 19px; font-weight: 750; }
+    .who-role { font-size: 13.5px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
+    .skills { display: flex; flex-wrap: wrap; gap: 7px; margin: 14px 0 4px; }
+    .skills b {
+      font-size: 12px; font-weight: 700; color: #9fe8dc;
+      background: rgba(77, 214, 193, 0.11); border: 1px solid rgba(77, 214, 193, 0.26);
+      border-radius: 999px; padding: 6px 12px;
+    }
+
+    @media (max-width: 560px) {
+      .title-stats div { padding: 11px 17px; }
+      .title-stats b { font-size: 17px; }
+      .btn.big { padding: 14px 22px; font-size: 15px; }
+      .corner-btn { top: 14px; right: 14px; padding: 8px 14px; font-size: 12px; }
+    }
+
     /* chapter tabs */
     #chapTabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
     .chap {
@@ -381,26 +477,96 @@
 
   <!-- ============== TITLE ============== -->
   <div class="screen" id="scTitle">
-    <div class="card">
-      <span class="eyebrow">Chemistry · ages 11–14</span>
-      <h1>BOND<span>.</span></h1>
-      <p class="lede">
+    <button class="corner-btn" id="btnAbout">ⓘ About</button>
+
+    <div class="title-wrap">
+      <svg class="title-mark" viewBox="0 0 116 84" aria-hidden="true">
+        <line class="bnd" x1="58" y1="42" x2="22" y2="22" />
+        <line class="bnd" x1="58" y1="42" x2="94" y2="22" />
+        <circle cx="58" cy="42" r="21" fill="#f03b2f" />
+        <circle cx="58" cy="42" r="21" fill="url(#gl)" />
+        <circle cx="22" cy="22" r="13" fill="#f2f6fb" />
+        <circle cx="94" cy="22" r="13" fill="#f2f6fb" />
+        <defs>
+          <radialGradient id="gl" cx="0.34" cy="0.28" r="0.7">
+            <stop offset="0" stop-color="#fff" stop-opacity="0.55" />
+            <stop offset="0.6" stop-color="#fff" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+      </svg>
+
+      <h1 class="title-word">BOND<span>.</span></h1>
+
+      <p class="title-lede">
         Build molecules with your hands and discover that <b>shape explains everything</b> —
         why water beads into drops, why ice floats, why oil refuses to mix, and how soap
         lifts grease off a plate.
       </p>
-      <div class="row-btns">
-        <button class="btn" id="btnStart">Start building</button>
-        <button class="btn ghost" id="btnDemo">▶ Play demo</button>
-        <button class="btn ghost" id="btnLevels">Choose a molecule</button>
+
+      <div class="title-actions">
+        <button class="btn big" id="btnStart">
+          <span id="startMain">Start building</span><span class="sub" id="startSub"></span>
+        </button>
+        <button class="btn ghost big" id="btnDemo">▶ Play demo</button>
+        <button class="btn ghost big" id="btnLevels">Choose a molecule</button>
       </div>
-      <div class="fact" style="margin-top:22px">
-        <div class="t">How to play</div>
-        <div class="b">
-          Click an atom on the shelf to drop it in. Drag atoms near each other and they bond.
-          When you have the right atoms, the molecule snaps into its real three-dimensional
-          shape — then press <b>Test it</b> to find out what that shape does.
+
+      <div class="title-stats" id="titleStats"></div>
+
+      <p class="title-hint">
+        New here? Press <b>Play demo</b> — it walks you through your first molecule
+        inside the lab, one step at a time.
+      </p>
+    </div>
+  </div>
+
+  <!-- ============== ABOUT ============== -->
+  <div class="screen hidden" id="scAbout">
+    <div class="card">
+      <span class="eyebrow">About</span>
+      <h1 style="font-size:30px">The <span>creator</span></h1>
+
+      <div class="who">
+        <div class="who-badge">AA</div>
+        <div>
+          <div class="who-name">Azan Ali</div>
+          <div class="who-role">Software engineer — I build interactive 3D and learning tools for the browser.</div>
         </div>
+      </div>
+
+      <p class="lede" style="margin-bottom:6px">
+        I make things people actually use, not demos. My work sits where real engineering
+        meets teaching: simulations where the subject is genuinely modelled, so a child
+        who plays with it ends up holding the real idea rather than a cartoon of it.
+      </p>
+
+      <div class="skills">
+        <b>3D &amp; WebGL</b><b>Three.js</b><b>Game physics</b>
+        <b>Flutter</b><b>Firebase</b><b>Educational design</b>
+      </div>
+
+      <div class="fact" style="margin-top:20px">
+        <div class="t">What makes BOND different</div>
+        <div class="b">
+          Nothing here is faked for effect. The bond angles are the real VSEPR values —
+          water really is 104.5°. Polarity is <b>calculated</b> from Pauling
+          electronegativity, which is why carbon dioxide comes out non-polar even though
+          it has two polar bonds: they genuinely cancel. All <b id="aboutCount">179</b>
+          compounds are real substances.
+        </div>
+      </div>
+
+      <div class="fact">
+        <div class="t">How it is built</div>
+        <div class="b">
+          One HTML file. No installer, no account, no build step, no asset files —
+          every model, texture, animation and sound is generated in code at runtime.
+          It runs on a five-year-old laptop and your progress stays on your own device.
+        </div>
+      </div>
+
+      <div class="row-btns" style="margin-top:24px">
+        <button class="btn" id="btnAboutBack">Back</button>
       </div>
     </div>
   </div>
@@ -2399,8 +2565,30 @@
        9. UI WIRING
        ===================================================================== */
     function hideAll() {
-      ['scTitle', 'scLevels', 'scResult'].forEach(id => $(id).classList.add('hidden'));
+      ['scTitle', 'scLevels', 'scResult', 'scAbout'].forEach(id => $(id).classList.add('hidden'));
     }
+
+    /** Title screen has to reflect real progress every time it is shown. */
+    function refreshTitle() {
+      const total = LEVELS.length;
+      const done = progress.done.length;
+      const chDone = CHAPTERS.filter(c => c.molecules.length
+        && c.molecules.every(x => progress.done.includes(x.m.id))).length;
+
+      // "Start building" the first time, "Continue" once there is somewhere to return to
+      const next = LEVELS[Math.min(unlocked() - 1, total - 1)];
+      $('startMain').textContent = done ? 'Continue' : 'Start building';
+      $('startSub').textContent = done ? `· ${next.name}` : '';
+
+      $('titleStats').innerHTML =
+        `<div><b>${done} <span style="opacity:.45">/ ${total}</span></b><span>Molecules</span></div>` +
+        `<div><b>${chDone} <span style="opacity:.45">/ ${CHAPTERS.length}</span></b><span>Chapters</span></div>` +
+        `<div><b>${Object.keys(ELEMENT).length}</b><span>Elements</span></div>`;
+
+      $('aboutCount').textContent = total;
+    }
+
+    function showTitle() { refreshTitle(); hideAll(); $('scTitle').classList.remove('hidden'); }
 
     let openChapter = 0;
 
@@ -2464,7 +2652,9 @@
     $('btnStart').onclick = () => startLevel(Math.min(unlocked() - 1, LEVELS.length - 1));
     $('btnLevels').onclick = () => { buildGrid(); hideAll(); $('scLevels').classList.remove('hidden'); };
     $('btnMenu').onclick = () => { buildGrid(); hideAll(); $('scLevels').classList.remove('hidden'); };
-    $('btnBack').onclick = () => { hideAll(); $('scTitle').classList.remove('hidden'); };
+    $('btnBack').onclick = showTitle;
+    $('btnAbout').onclick = () => { hideAll(); $('scAbout').classList.remove('hidden'); };
+    $('btnAboutBack').onclick = showTitle;
     $('btnWipe').onclick = () => { progress = { done: [] }; save(); buildGrid(); };
     $('btnClear').onclick = () => { if (!testing) { clearMolecule(); snapTargets = null; $('btnTest').disabled = true; setStatus('Cleared — start again'); } };
     $('btnTest').onclick = runTest;
@@ -2718,8 +2908,7 @@
     try {
       init();
       startLevel(0);
-      hideAll();
-      $('scTitle').classList.remove('hidden');
+      showTitle();
       requestAnimationFrame(frame);
     } catch (e) {
       console.error(e);
